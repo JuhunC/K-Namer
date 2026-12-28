@@ -1,16 +1,11 @@
 // The 사주 작명 page: form → eight characters → 용신 → names → one name in detail.
 import { loadStats, calling, josa, num } from './data.js';
-import { sound, unlock, clack, pluck, callName } from './sound.js';
+import { unlock, clack, pluck, callName } from './sound.js';
+import { $, el, store, savedGender, keepText, toggleKept, setupShell } from './shell.js';
 import { fourPillars, usefulElement, toSolar, fedBy, restrainedBy, HANJA, ELEMENTS } from './saju.js';
-import { suggest, FRAMES } from './naming.js';
+import { suggest, sound, FRAMES } from './naming.js';
 
-const $ = id => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const marked = (tag, element, props, ...kids) => { const e = el(tag, props, ...kids); e.dataset.e = element ?? '?'; return e; };
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('knamer:' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('knamer:' + k, JSON.stringify(v)); return true; } catch { return false; } },
-};
 const version = new URL(import.meta.url).search;
 const load = f => fetch(`data/${f}${version}`).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
 const SYLLABLES = /^[가-힣]{1,2}$/;
@@ -18,23 +13,23 @@ const SYLLABLES = /^[가-힣]{1,2}$/;
 // Longitude of each place's main city. Abroad there is no Korean clock to correct, so the time is used as written.
 const PLACES = [['서울', 126.98], ['부산', 129.08], ['대구', 128.6], ['인천', 126.71], ['광주', 126.85], ['대전', 127.38], ['울산', 129.31], ['세종', 127.29], ['경기', 127.03], ['강원 영서 (춘천·원주)', 127.8], ['강원 영동 (강릉·속초)', 128.8], ['충북', 127.49], ['충남', 126.9], ['전북', 127.1], ['전남', 126.7], ['경북', 128.7], ['경남', 128.5], ['제주', 126.53], ['해외', null]];
 
-const s = { gender: 'F', calendar: 'solar', count: '2', fixedAt: '', zi: 'next', sun: 'sun', school: 'common', family: null, fixed: null };
+const s = { gender: savedGender(), calendar: 'solar', count: '2', fixedAt: '', zi: 'next', sun: 'sun', school: 'common', family: null, fixed: null };
 let data, stats, every = null, chart = null, list = [], shown = 0, open = null;
 const ready = Promise.all([load('hanja.json'), loadStats('data/names.json' + version, 'data/rare.json' + version)]).then(([d, st]) => { data = d; stats = st; });
 const allHanja = () => (every ??= load('hanja-all.json').catch(e => { every = null; throw e; }));
 // "漢13수x": character, strokes, element, x when it is a 불용한자
 const spellings = async syllable => [...((await allHanja())[syllable] ?? '').matchAll(/(\D)(\d+)([목화토금수?])(x?)/gu)].map(m => ({ hanja: m[1], strokes: +m[2], element: m[3] === '?' ? null : m[3], avoid: !!m[4] }));
-sound.on = store.get('sound', true);
 
 /* ---------- form ---------- */
 $('place').append(...PLACES.map(([name, lon], i) => el('option', { value: i, textContent: name })));
+const paints = {};
 for (const id of ['gender', 'calendar', 'count', 'fixedAt', 'zi', 'sun', 'school']) {
-  const paint = () => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === s[id]); };
+  const paint = paints[id] = () => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === s[id]); };
   $(id).addEventListener('click', e => { const v = e.target.dataset.v; if (v === undefined) return; s[id] = v; paint(); changed(id); });
   paint();
 }
 function changed(id) {
-  if (id === 'gender') document.body.classList.toggle('boy', s.gender === 'M');
+  if (id === 'gender') { document.body.classList.toggle('boy', s.gender === 'M'); store.set('gender', s.gender); }
   if (id === 'count') { $('fixedField').hidden = s.count === '1'; }
   if (id === 'fixedAt') { $('fixedPick').hidden = !s.fixedAt; say('fixedMsg'); if (s.fixedAt) $('fixed').focus(); }
 }
@@ -47,7 +42,8 @@ function chips(box, options, chosen, pick, label) {
     return b;
   }));
 }
-async function familyChanged() {
+// `was` is the hanja chosen before, when the form is filled in again.
+async function familyChanged(was) {
   const v = $('family').value.trim();
   s.family = null;
   $('familyHanja').replaceChildren();
@@ -57,13 +53,14 @@ async function familyChanged() {
   if (!options.length && v.length === 1) options = (await spellings(v)).slice(0, 24);
   if ($('family').value.trim() !== v) return;
   if (!options.length) return say('familyMsg', `${v}씨의 한자를 찾지 못했습니다. 성을 다시 확인해 주세요.`, true);
-  s.family = { ko: v, ...options[0] };
-  chips($('familyHanja'), options, options[0], o => { s.family = { ko: v, ...o }; });
+  const first = options.find(o => o.hanja === was) ?? options[0];
+  s.family = { ko: v, ...first };
+  chips($('familyHanja'), options, first, o => { s.family = { ko: v, ...o }; });
   say('familyMsg', options.length > 1 ? '우리 집 한자를 골라 주세요. 획수가 달라집니다.' : '');
 }
-$('family').addEventListener('input', familyChanged);
+$('family').addEventListener('input', () => familyChanged());
 
-async function fixedChanged() {
+async function fixedChanged(was) {
   const v = $('fixed').value.trim();
   s.fixed = null;
   $('fixedHanja').replaceChildren();
@@ -74,17 +71,19 @@ async function fixedChanged() {
   if (!options.length) return say('fixedMsg', `‘${v}’로 읽는 인명용 한자가 없습니다.`, true);
   const known = new Map((data.picks[v] ?? []).map(h => [h[0], h[1]]));
   options.sort((a, b) => known.has(b.hanja) - known.has(a.hanja)); // familiar letters first
-  chips($('fixedHanja'), options, null, o => {
+  const pick = o => {
     s.fixed = { syllable: v, mean: known.get(o.hanja), ...o };
     say('fixedMsg', o.avoid ? `${o.hanja}${josa(v, '은', '는').slice(1)} 불용한자로 보는 자료가 있습니다. 돌림자라서 그대로 쓰되 결과에 적어 둡니다.` : '');
-  });
-  say('fixedMsg', '돌림자 한자를 골라 주세요.');
+  };
+  const before = options.find(o => o.hanja === was) ?? null;
+  chips($('fixedHanja'), options, before, pick);
+  if (before) pick(before); else say('fixedMsg', '돌림자 한자를 골라 주세요.');
 }
 $('fixed').addEventListener('input', () => fixedChanged().catch(() => say('fixedMsg', '한자 목록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true)));
 $('noTime').onchange = e => { $('time').disabled = e.target.checked; say('timeMsg', e.target.checked ? '시주를 뺀 여섯 글자로 봅니다. 용신이 달라질 수 있습니다.' : ''); };
 
 function readForm() {
-  const wrong = (id, box, text) => { say(box, text, true); $(id).focus(); return null; };
+  const wrong = (id, box, text) => { say(box, text, true); const fold = $(id).closest('details'); if (fold) fold.open = true; $(id).focus(); return null; };
   for (const m of ['familyMsg', 'dateMsg', 'timeMsg']) if ($(m).classList.contains('bad')) say(m);
   if (!s.family) return wrong('family', 'familyMsg', '성을 한글로 적어 주세요.');
   const [y, m, d] = ['y', 'm', 'd'].map(id => +$(id).value.trim());
@@ -100,10 +99,11 @@ function readForm() {
   return { ...date, hour, minute, place: name, longitude: longitude ?? 135, useSun: s.sun === 'sun' && longitude != null, abroad: longitude == null, lateZi: s.zi === 'same' };
 }
 
-$('birth').onsubmit = async e => {
-  e.preventDefault();
-  unlock();
-  const button = e.target.querySelector('.main');
+$('birth').onsubmit = e => { e.preventDefault(); unlock(); run(); };
+const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+/** quiet: the same answer is being put back after a trip to the map, so nothing moves or makes a sound. */
+async function run(quiet = false) {
+  const button = $('birth').querySelector('.main');
   button.disabled = true;
   try {
     await ready;
@@ -117,22 +117,58 @@ $('birth').onsubmit = async e => {
       fixed: s.count === '2' && s.fixedAt ? { ...s.fixed, at: +s.fixedAt } : null,
       skip: [...$('skip').value].filter(c => /[가-힣]/.test(c)),
     };
-    showChart();
+    store.set('surname', s.family.ko); // the map uses the same surname
+    showChart(quiet);
     findNames();
     $('empty').hidden = true;
     $('result').hidden = false;
+    if (quiet) return;
     $('chartTitle').focus({ preventScroll: true });
-    if (innerWidth < 900) $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (innerWidth <= 900) $('result').scrollIntoView({ behavior: glide() });
     else scrollTo({ top: 0 });
   } catch (err) {
     console.error(err);
     say('dateMsg', '계산에 필요한 자료를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.', true);
   } finally { button.disabled = false; }
-};
+}
+$('edit').onclick = () => { $('birth').scrollIntoView({ behavior: glide() }); $('y').focus({ preventScroll: true }); };
+
+/* ---------- the form survives a trip to another tab, and goes when the window closes ---------- */
+const TEXT = ['family', 'y', 'm', 'd', 'time', 'fixed', 'skip'], CHOICE = ['gender', 'calendar', 'count', 'fixedAt', 'zi', 'sun', 'school'], MEMO = 'knamer:birth';
+let forget = false;
+addEventListener('pagehide', () => {
+  try {
+    if (forget || !['y', 'm', 'd'].some(id => $(id).value)) return sessionStorage.removeItem(MEMO);
+    sessionStorage.setItem(MEMO, JSON.stringify({
+      text: TEXT.map(id => $(id).value), choice: CHOICE.map(id => s[id]), place: $('place').value, noTime: $('noTime').checked,
+      family: s.family?.hanja, fixed: s.fixed?.hanja, use: chart?.use, shown, y: scrollY,
+    }));
+  } catch { /* private mode */ }
+});
+async function restore() {
+  let memo = null;
+  try { memo = JSON.parse(sessionStorage.getItem(MEMO)); } catch { /* private mode */ }
+  if (!memo) { $('family').value = store.get('surname', ''); return $('family').value ? familyChanged() : null; }
+  TEXT.forEach((id, i) => { $(id).value = memo.text[i]; });
+  CHOICE.forEach((id, i) => { if (id !== 'gender') { s[id] = memo.choice[i]; paints[id](); } });
+  $('place').value = memo.place;
+  $('noTime').checked = $('time').disabled = memo.noTime;
+  $('fixedField').hidden = s.count === '1';
+  $('fixedPick').hidden = !s.fixedAt;
+  $('wish').open = s.count === '1' || !!s.fixedAt || !!$('skip').value;
+  await Promise.all([familyChanged(memo.family), s.fixedAt ? fixedChanged(memo.fixed) : null]);
+  if (!memo.use) return;
+  await run(true);
+  if (!chart) return;
+  if (memo.use !== chart.use) setUse(memo.use);
+  while (shown < memo.shown && shown < list.length) more();
+  scrollTo({ top: memo.y, behavior: 'instant' });
+}
+$('forget').onclick = () => { forget = true; store.set('surname', ''); location.reload(); };
 
 /* ---------- the eight characters ---------- */
 const two = n => String(n).padStart(2, '0');
-function showChart() {
+function showChart(quiet) {
   const { p, birth, family } = chart, day = d => `${d.year}년 ${d.month}월 ${d.day}일`;
   $('chartTitle').textContent = `${family.ko}씨 ${chart.gender === 'F' ? '여자' : '남자'} 아이의 사주`;
   let when = `양력 ${day(p.solar)}, 음력 ${p.lunar.year}년 ${p.lunar.leap ? '윤' : ''}${p.lunar.month}월 ${p.lunar.day}일`;
@@ -143,13 +179,14 @@ function showChart() {
   const columns = [['시주', p.hour], ['일주', p.day], ['월주', p.month], ['연주', p.year]];
   $('pillars').replaceChildren(...columns.map(([title, x], c) => {
     if (!x) return el('figure', {}, el('div', { className: 'block none', textContent: '시각 모름' }), el('div', { className: 'block none', textContent: '시각 모름' }), el('figcaption', {}, el('b', { textContent: title })));
-    const block = (ch, e, row) => { const b = marked('div', e, { className: 'block drop' + (title === '일주' && !row ? ' me' : ''), textContent: ch }); b.style.setProperty('--i', (3 - c) * 2 + row); return b; };
+    const block = (ch, e, row) => { const b = marked('div', e, { className: (quiet ? 'block' : 'block drop') + (title === '일주' && !row ? ' me' : ''), textContent: ch }); b.style.setProperty('--i', (3 - c) * 2 + row); return b; };
     return el('figure', {}, block(x.stem, x.stemElement, 0), block(x.branch, x.branchElement, 1), el('figcaption', {}, el('b', { textContent: `${title} ${x.ko}` }), `${x.stemElement} · ${x.branchElement}`));
   }));
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 0; i < (p.hour ? 8 : 6); i++) setTimeout(() => clack(0.35), 250 + i * 85);
+  if (!quiet && !matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 0; i < (p.hour ? 8 : 6); i++) setTimeout(() => clack(0.35), 250 + i * 85);
   $('notes').replaceChildren(...p.notes.map(n => el('li', { textContent: n })));
 }
 
+function setUse(e) { chart.use = e; chart.aid = e === chart.u.use ? chart.u.aid : fedBy(e); findNames(); }
 function showUse() {
   const { u, use, aid } = chart, own = use !== u.use;
   $('useTitle').textContent = `용신은 ${use}(${HANJA[use]}), 희신은 ${aid}(${HANJA[aid]})`;
@@ -159,7 +196,7 @@ function showUse() {
     const bar = el('i');
     bar.style.height = (u.share[e] / top) * 58 + 'px';
     const tag = e === use ? el('em', { textContent: '용신' }) : e === aid ? el('em', { className: 'aid', textContent: '희신' }) : null;
-    const b = marked('button', e, { type: 'button', onclick: () => { unlock(); clack(); chart.use = e; chart.aid = e === u.use ? u.aid : fedBy(e); showUse(); findNames(); } }, bar, tag, el('b', { textContent: HANJA[e] }), el('span', { textContent: `${e} ${Math.round(u.share[e])}%` }));
+    const b = marked('button', e, { type: 'button', onclick: () => { unlock(); clack(); setUse(e); } }, bar, tag, el('b', { textContent: HANJA[e] }), el('span', { textContent: `${e} ${Math.round(u.share[e])}%` }));
     b.setAttribute('aria-pressed', e === use);
     return b;
   }));
@@ -194,7 +231,8 @@ function findNames() {
     $('nameNote').textContent = `용신을 담은 한자가 있고, ${count === 1 ? '바꿀 수 있는 수리가' : '네 수리가'} 모두 길하며, 성부터 끝 글자까지 소리가 부딪치지 않습니다. 용신과 희신을 많이 담고 요즘 이름에 가까운 순서입니다.${fixedNote}`;
   } else {
     $('nameTitle').textContent = '모두 통과한 이름이 없습니다';
-    $('nameNote').textContent = fixed ? '돌림자의 획수나 소리가 성과 맞지 않습니다. 돌림자 자리를 바꾸거나, 돌림자 없이 다시 찾아 보세요.'
+    const clash = fixed && !fixed.at && sound(family.ko, fixed.syllable, school).joins.find(j => j.how === '극');
+    $('nameNote').textContent = clash ? `‘${family.ko}’ 다음에 ‘${fixed.syllable}’${josa(fixed.syllable, '이', '가').slice(1)} 오면 소리가 ${clash.a}(${HANJA[clash.a]})와 ${clash.b}(${HANJA[clash.b]})로 부딪칩니다. 돌림자를 끝 글자로 옮기거나, 세부 기준에서 발음오행을 바꿔 보세요.` : fixed ? '돌림자의 획수나 소리가 성과 맞지 않습니다. 돌림자 자리를 바꾸거나, 돌림자 없이 다시 찾아 보세요.'
       : count === 1 ? '한 글자 이름은 맞는 획수가 적습니다. 두 글자로 바꿔 보세요.' : skip.length ? '피하고 싶은 글자를 줄여 보세요.' : `희신인 ${aid}(${HANJA[aid]})를 눌러 찾아 보세요.`;
   }
   more();
@@ -258,27 +296,19 @@ function detail() {
   $('onMap').href = `./#${chart.gender}-${encodeURIComponent(name)}`;
   paintKeep();
 }
-const tray = () => ({ F: [], M: [], ...store.get('tray', {}) });
-const paintKeep = () => { $('keep').textContent = tray()[chart.gender].includes(open.n.name) ? '후보에서 빼기' : '후보에 담기'; };
-$('keep').onclick = () => {
-  const t = tray(), mine = t[chart.gender], name = open.n.name, i = mine.indexOf(name);
-  if (i < 0 && mine.length >= 16) return say('pickMsg', '후보는 16개까지 담을 수 있습니다. 이름 지도에서 몇 개를 빼 주세요.');
-  if (i < 0) mine.push(name); else mine.splice(i, 1);
-  if (!store.set('tray', t)) return say('pickMsg', '이 브라우저에는 저장할 수 없습니다.');
-  clack();
-  paintKeep();
-  say('pickMsg', i < 0 ? `${josa(name, '을', '를')} 담았습니다. 이름 지도의 월드컵에 먼저 나갑니다.` : `${josa(name, '을', '를')} 뺐습니다.`);
-};
+const paintKeep = () => { if (open) $('keep').textContent = keepText(open.n.name, chart.gender); };
+$('keep').onclick = () => { unlock(); say('pickMsg', toggleKept(open.n.name, chart.gender)); paintKeep(); };
 $('call').onclick = () => {
   unlock();
   const text = `${chart.family.ko}${open.n.name}! ${calling(open.n.name)}`;
   say('pickMsg', callName(text + '~') ? `“${text}”` : `이 기기에는 한국어 음성이 없습니다. 소리 내어 “${calling(open.n.name)}” 하고 불러 보세요.`);
 };
 $('pickClose').onclick = () => $('pick').close();
-$('aboutOpen').onclick = () => $('about').showModal();
-$('aboutClose').onclick = () => $('about').close();
-for (const id of ['pick', 'about']) $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); });
-
-$('family').value = store.get('surname', '');
-if ($('family').value) familyChanged().catch(() => {});
+setupShell({
+  open: (name, g) => { location.href = `./#${g}-${encodeURIComponent(name)}`; },
+  cup: g => { location.href = `./#cup-${g}`; },
+  changed: paintKeep,
+});
+document.body.classList.toggle('boy', s.gender === 'M');
+restore().catch(() => {});
 ready.catch(() => say('familyMsg', '한자 자료를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.', true));

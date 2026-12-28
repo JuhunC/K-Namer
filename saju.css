@@ -5,8 +5,8 @@
 
 html:has(body.saju) { height: auto; background: var(--fog); }
 body.saju { height: auto; min-height: 100%; overflow: visible; }
-body.saju .top { position: static; max-width: 1180px; margin: 0 auto; padding-top: calc(14px + env(safe-area-inset-top, 0px)); grid-template-columns: 1fr auto; }
-main { max-width: 1180px; margin: 0 auto; padding: 18px var(--pad) 60px; display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 28px; align-items: start; }
+body.saju .top { position: sticky; padding-bottom: 10px; background: var(--fog); }
+main { max-width: 1180px; margin: 0 auto; padding: 8px var(--pad) calc(60px + var(--bar)); display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 28px; align-items: start; }
 .saju h2 { font: 800 24px/1.25 var(--display); letter-spacing: -.01em; }
 .saju h3 { margin: 0; font: 600 19px/1.35 var(--display); }
 .quiet { font-size: 14px; color: var(--soft); }
@@ -15,9 +15,13 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px var(--pad) 60px; display
 
 /* form */
 #birth { padding: 22px 20px; background: var(--paper); border: 1px solid var(--edge); border-radius: 16px; }
+.line h2 { flex: 1; }
 .field { margin-top: 18px; }
-.field > label, .label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
-.field small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.two { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: end; }
+.two > .chips:not(:empty) { margin-top: 10px; }
+.two > .chips, .two > .msg { grid-column: 1 / -1; }
+.field > label, .two label, .label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.saju small { font-size: 13px; font-weight: 400; color: var(--soft); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .saju .seg { background: none; }
 .saju .seg button { flex: 1; padding: 0 8px; }
@@ -28,6 +32,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px var(--pad) 60px; display
 .date label { flex: 1; display: flex; align-items: center; gap: 5px; }
 .date label:first-child { flex: 1.5; }
 .date input { width: 100%; text-align: center; }
+.date span { flex: none; }
 #time { flex: 1; }
 .check { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 6px; cursor: pointer; }
 .check input { width: 20px; height: 20px; min-height: 0; accent-color: var(--ink); }
@@ -39,11 +44,14 @@ select, #skip { width: 100%; font: inherit; font-size: 16px; min-height: 44px; p
 #fixedPick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .scroll { max-height: 162px; overflow-y: auto; padding: 2px; }
 details { margin-top: 18px; border-top: 1px solid var(--edge); }
+details + details { margin-top: 0; }
+details[open] { padding-bottom: 18px; }
 summary { min-height: 44px; display: flex; align-items: center; font-weight: 500; cursor: pointer; }
 summary::after { content: "열기"; margin-left: auto; font-size: 14px; color: var(--soft); }
 details[open] summary::after { content: "접기"; }
 details .field:first-of-type { margin-top: 4px; }
-#birth .main { width: 100%; min-height: 52px; margin-top: 20px; font-size: 17px; }
+#birth .main { width: 100%; min-height: 52px; font-size: 17px; }
+.go { padding-top: 14px; border-top: 1px solid var(--edge); background: var(--paper); }
 #birth .quiet { margin-top: 10px; }
 
 /* type blocks */
@@ -116,11 +124,15 @@ details .field:first-of-type { margin-top: 4px; }
 .foot { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 10px 24px 22px; background: var(--paper); border-top: 1px solid var(--edge); }
 .foot .msg { margin: 0 0 8px; }
 .saju #pick .acts { margin: 0; }
-.saju #pick .acts .main { flex: 1 0 100%; }
-.saju #pick .acts > :not(.main) { flex: 1; }
+.saju #pick .acts .main { flex: 1 1 auto; min-height: 44px; font-size: 16px; }
 
-@media (min-width: 900px) { #birth { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; } }
-@media (max-width: 899px) {
+@media (min-width: 901px) {
+  #birth { position: sticky; top: 76px; max-height: calc(100vh - 90px); overflow-y: auto; }
+  .go { position: sticky; bottom: -22px; padding-bottom: 14px; }
+  #edit { display: none; }
+}
+@media (max-width: 900px) {
+  #result, #names, #birth { scroll-margin-top: 72px; }
   main { grid-template-columns: minmax(0, 1fr); }
   #birth { max-width: 520px; width: 100%; margin: 0 auto; }
   #empty { display: none; }

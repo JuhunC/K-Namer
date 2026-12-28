@@ -1,16 +1,11 @@
 // Game state and screens: map → province → name → tournament → stamp.
-import { loadStats, isName, calling, josa, num, GENDER } from './data.js';
+import { loadStats, isName, calling, num, GENDER } from './data.js';
 import { createWorld, ANCHOR, NATIONAL } from './scene.js';
-import { sound, unlock, clack, pluck, callName } from './sound.js';
+import { unlock, clack, pluck, callName } from './sound.js';
+import { $, el, store, savedGender, kept, keepText, toggleKept, setupShell, showTab } from './shell.js';
 
-const $ = id => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const phone = matchMedia('(max-width: 760px), (max-width: 900px) and (min-height: 501px)'); // the same rule as in style.css
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('knamer:' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('knamer:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
-};
-
 const version = new URL(import.meta.url).search; // the ?v= from index.html, passed on to the data files
 
 const hot = window.claude?.hot;
@@ -18,14 +13,21 @@ if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
 
 async function start(saved) {
   const s = {
-    g: 'F', y: 2025, lens: 'top', view: 'map', region: null, name: null, cup: null, page: 0,
-    surname: store.get('surname', ''), tray: store.get('tray', { F: [], M: [] }), ...saved?.state,
+    g: savedGender(), y: 2025, lens: 'top', view: 'map', region: null, name: null, cup: null, page: 0,
+    surname: store.get('surname', ''), ...saved?.state,
   };
   if (s.view === 'duel' && !s.cup) s.view = 'map';
-  // saju.html links here with #F-이름 or #M-이름.
-  let asked = null;
-  try { asked = decodeURIComponent(location.hash).match(/^#([FM])-([가-힣]{1,5})$/); } catch { /* not one of our links */ }
-  if (asked) { Object.assign(s, { g: asked[1], view: 'name', name: asked[2] }); history.replaceState(null, '', location.pathname + location.search); }
+  // saju.html links here with #F-이름 or #M-이름, and with #cup, #cup-F or #cup-M.
+  const readLink = () => {
+    let name = null;
+    try { name = decodeURIComponent(location.hash).match(/^#([FM])-([가-힣]{1,5})$/); } catch { /* not one of our links */ }
+    const cup = location.hash.match(/^#cup(?:-([FM]))?$/);
+    if (name || cup) history.replaceState(null, '', location.pathname + location.search);
+    return { name, cup };
+  };
+  const { name: asked, cup: cupAsked } = readLink();
+  if (asked) Object.assign(s, { g: asked[1], view: 'name', name: asked[2] });
+  if (cupAsked?.[1]) s.g = cupAsked[1];
   let stats, map, world;
   try {
     const mapReq = fetch('data/map.json' + version).then(r => r.json());
@@ -97,10 +99,10 @@ async function start(saved) {
 
   // Free area for the map, measured from the panels that are actually showing.
   function insets() {
-    const small = innerWidth <= 760, box = id => $(id).getBoundingClientRect();
+    const small = phone.matches, box = id => $(id).getBoundingClientRect();
     if (s.view === 'name') return small ? { top: 58, bottom: innerHeight - box('panel').top } : { top: 50, bottom: 24, right: innerWidth - box('panel').left };
     if (s.view === 'duel') return { top: 60, bottom: innerHeight - box('duel').top };
-    return { top: small ? box('filters').bottom : s.view === 'region' ? 66 : 24, bottom: innerHeight - box('dock').top + 34 };
+    return { top: small ? box('filters').bottom - (s.view === 'region' ? 0 : 6) : s.view === 'region' ? 66 : 24, bottom: innerHeight - box('dock').top + 34 };
   }
 
   /* ---------- render ---------- */
@@ -111,8 +113,8 @@ async function start(saved) {
     for (const b of $('gender').children) b.setAttribute('aria-pressed', b.dataset.v === s.g);
     for (const b of $('lens').children) { b.setAttribute('aria-pressed', b.dataset.v === lens()); b.disabled = b.dataset.v !== 'nation' && !win() && (era() || b.dataset.v !== 'rare'); }
     $('tip').hidden = true;
+    showTab(s.view === 'duel' ? 'cup' : 'map');
     dock();
-    tray();
     ({ map: showMap, region: showRegion, name: showName, duel: showDuel })[s.view]();
     // Re-aim when the screen changes, or when a panel grew enough to cover the map.
     const i = insets(), moved = Math.abs(i.bottom - (render.bottom ?? i.bottom)) > 8;
@@ -210,8 +212,9 @@ async function start(saved) {
     }));
     const now = years.find(e => e.y === s.y);
     $('skynote').textContent = few.length ? `막대는 전국에서 꼭 ${stats.floor}명이 받은 해(${few.join(', ')}년)입니다. 다른 해의 수는 싣지 않았습니다.` : `${s.y}년 전국 ${now.hit ? [`${now.hit.rank}위`, people(now.hit.count)].filter(Boolean).join(' · ') : outside(s.y)}${s.y === stats.partialYear ? ' (10월까지)' : ''}. 막대를 눌러 해를 오가세요.${years.some(e => e.hit && stats.isEra(e.y)) ? ' 빈 막대(1988·1998년)는 건수가 아니라 순위입니다.' : ''}`;
-    const kept = s.tray[g].includes(name);
-    $('keep').textContent = kept ? '후보에서 빼기' : '후보에 담기';
+    $('keep').textContent = keepText(name, g);
+    $('flip').hidden = known || !stats.listed(name, other);
+    $('flip').textContent = `${GENDER[other]} 이름으로 보기`;
     const like = stats.similar(name, g);
     $('alike').replaceChildren(...(like.length ? [el('p', { textContent: '소리가 닮은 이름' }), ...like.map(n => el('button', { type: 'button', textContent: n, onclick: () => pickName(n) }))] : []));
   }
@@ -224,7 +227,7 @@ async function start(saved) {
     if (s.view === 'region') text = `${span(w)} ${GENDER[s.g]} 이름. 마음에 드는 활자를 집어 보세요.${w === '2025-2026' && (s.region === '광주' || s.region === '전남') ? ' (2026년 7월 통합 전 신고분)' : ''}`;
     else if (lens() === 'rare') {
       const all = stats.rare(s.g, s.y).length, from = s.page * 10 + 1, to = Math.min(all, from + 9);
-      text = `${s.y === stats.partialYear ? '올해는 집계 중이라 ' : ''}${stats.rareYear(s.y)}년에 ${stats.floor}명만 받은 드문 ${GENDER[s.g]} 이름 ${all}개 중 적은 순 ${from}–${to}번째. 숫자는 2008년부터 받은 사람 수이고, 자리는 지역과 관계없습니다.`;
+      text = `${s.y === stats.partialYear ? `올해는 집계 중이라 ${stats.rareYear(s.y)}년에 ` : ''}${stats.floor}명만 받은 드문 ${GENDER[s.g]} 이름 ${all}개 중 적은 순 ${from}–${to}번째. 숫자는 2008년부터 받은 사람 수이고, 자리는 지역과 관계없습니다.`;
     }
     else if (era()) text = `전국 1위 ${top[0][0]}. 대법원이 발표한 그해 상위 10위입니다. 순위만 공개되어 활자 높이도 순위이고, 자리는 지역과 관계없습니다.`;
     else text = `전국 1위 ${top[0][0]} ${num(top[0][1])}명${s.y === stats.partialYear ? ' (10월까지)' : ''}. ${w ? (lens() === 'nation' ? '활자 높이는 신고 건수입니다.' : `지도는 ${span(w)} 지역별 이름입니다.`) : '이 지도의 지역별 자료는 2019년부터입니다.'}`;
@@ -239,13 +242,13 @@ async function start(saved) {
     }));
   }
 
-  function tray() {
-    const list = s.tray[s.g];
-    $('tray').hidden = !list.length;
-    $('tray').replaceChildren(el('p', { textContent: `담아 둔 후보 ${list.length}` }), ...list.map(n => el('button', { type: 'button', className: 'chip', textContent: n, onclick: () => pickName(n) })));
-  }
-
   /* ---------- moves ---------- */
+  function setGender(g) {
+    if (g === s.g) return;
+    s.g = g;
+    s.page = 0;
+    store.set('gender', g);
+  }
   async function pickName(name, from) {
     unlock();
     clack();
@@ -292,19 +295,30 @@ async function start(saved) {
   }
 
   /* ---------- tournament ---------- */
+  // Sixteen names: the saved ones first, then whatever the map was showing. Also says where they came from.
   function seeds() {
-    const pool = [...s.tray[s.g]];
-    const from = s.view === 'map' && lens() === 'rare' ? rareSixteen() : s.view === 'region' && win() ? stats.regional(s.g, win(), s.region)
-      : era() ? [s.y, ...stats.eraYears, 2008].flatMap(y => stats.national(s.g, y)) // a top ten is too short for sixteen, so later lists fill in
-      : stats.national(s.g, s.y);
+    const pool = [...kept(s.g)], mine = pool.length, region = win() && (s.view === 'region' ? s.region : s.view === 'name' && s.prev);
+    const [from, source] = region ? [stats.regional(s.g, win(), region), `${region} 이름`] // short enough for one line on a phone
+      : lens() === 'rare' ? [rareSixteen(), '희귀 이름']
+      : era() ? [[s.y, ...stats.eraYears, 2008].flatMap(y => stats.national(s.g, y)), `${s.y}년부터`] // a top ten is too short for sixteen, so later lists fill in
+      : [stats.national(s.g, s.y), `${s.y}년 전국`];
     for (const [n] of from) if (pool.length < 16 && !pool.includes(n)) pool.push(n);
-    return pool.slice(0, 16);
+    return { names: pool.slice(0, 16), source: mine >= 16 ? '담아 둔 후보' : mine ? `후보 ${mine}개와 ${source}` : source };
+  }
+  /** The tab goes back to a tournament that was left halfway. */
+  function openCup() {
+    if (s.view === 'duel') return;
+    if (s.cup?.g !== s.g) return startCup();
+    unlock();
+    stopPlay();
+    s.view = 'duel';
+    render();
   }
   function startCup() {
     unlock();
     stopPlay();
-    const p = seeds(), order = [0, 15, 7, 8, 3, 12, 4, 11, 1, 14, 6, 9, 2, 13, 5, 10];
-    s.cup = { alive: order.map(i => p[i]), next: [], i: 0, past: [] };
+    const { names: p, source } = seeds(), order = [0, 15, 7, 8, 3, 12, 4, 11, 1, 14, 6, 9, 2, 13, 5, 10];
+    s.cup = { g: s.g, source, alive: order.map(i => p[i]), next: [], i: 0, past: [] };
     s.view = 'duel';
     withFont(p.join(''));
     render();
@@ -325,7 +339,7 @@ async function start(saved) {
     world.setRegions(r => (side[r] ? { lift: 0.55, delay: 420 } : {}));
     world.setThreads(stats.regions.filter(r => side[r]).map((r, i) => ({ slot: side[r] === 'girl' ? 'left' : 'right', region: r, tone: side[r], delay: 500 + i * 40, width: 0.035 })));
     world.setLabels([...stats.regions.map(r => ({ key: 'd' + r, text: r, cls: side[r] ? (side[r] === 'girl' ? 'one' : 'two') : 'off', ...mapLabel(r) })), ...isles]);
-    $('round').textContent = size === 2 ? '결승' : `${size}강 ${c.i + 1} / ${size / 2}`;
+    $('round').replaceChildren(el('b', { textContent: size === 2 ? '결승' : `${size}강 ${c.i + 1} / ${size / 2}` }), el('small', { textContent: c.source }));
     for (const [id, n, t] of [['left', a, 'girl'], ['right', b, 'boy']]) {
       const won = stats.regions.filter(r => side[r] === t), nat = stats.rankIn(stats.national(s.g, s.y), n), total = stats.listed(n, s.g) ? null : stats.rareTotal(n, s.g), few = total && `2008년부터 모두 ${total}명`;
       $(id).replaceChildren(el('b', { textContent: n }), el('span', { textContent: w ? (won.length ? `${places(won)}에서 더 높아요` : few || '앞서는 지역이 없어요') : few ? few : `${s.y}년 전국 ${nat ? nat.rank + '위' : outside(s.y)}` }));
@@ -344,7 +358,7 @@ async function start(saved) {
     world.setThreads([]);
     setTimeout(() => {
       busy = false;
-      if (s.view !== 'duel') return;
+      if (s.view !== 'duel' || s.cup !== c) { c.past.pop(); return; } // left before the loser sank, so this pair is asked again
       c.next.push(winner);
       c.i++;
       if (c.i * 2 >= c.alive.length) { c.alive = c.next; c.next = []; c.i = 0; }
@@ -364,7 +378,7 @@ async function start(saved) {
     world.stamp('center', () => {
       busy = false;
       $('stamp').disabled = false;
-      openCard();
+      if (s.view === 'name') openCard(); // unless another tab was opened while the stamp fell
     });
   }
   function openCard() {
@@ -392,14 +406,14 @@ async function start(saved) {
 
   /* ---------- autoplay ---------- */
   let timer = null;
-  function stopPlay() { clearInterval(timer); timer = null; $('play').textContent = '재생'; }
+  function stopPlay() { clearInterval(timer); timer = null; $('play').textContent = '재생'; $('play').setAttribute('aria-label', '연도 자동 재생'); }
   $('play').onclick = () => {
     unlock();
     if (timer) return stopPlay();
-    if (s.view === 'region') { s.view = 'map'; s.region = null; render(); }
     const next = () => stats.stops[stats.stops.indexOf(s.y) + 1];
     setYear(next() ?? stats.stops[0]);
     $('play').textContent = '멈춤';
+    $('play').setAttribute('aria-label', '재생 멈춤');
     timer = setInterval(() => (!next() || s.view !== 'map' ? stopPlay() : setYear(next())), 1700);
   };
 
@@ -412,12 +426,25 @@ async function start(saved) {
     stopPlay();
     setYear(stats.stops[Math.max(0, Math.min(stats.stops.length - 1, to))]);
   };
-  $('gender').onclick = e => { const v = e.target.dataset.v; if (v && v !== s.g) { unlock(); clack(); s.g = v; s.page = 0; render({ camera: false }); } };
+  $('gender').onclick = e => { const v = e.target.dataset.v; if (v && v !== s.g) { unlock(); clack(); setGender(v); render({ camera: false }); } };
+  $('flip').onclick = () => { unlock(); clack(); setGender(s.g === 'F' ? 'M' : 'F'); render({ camera: false }); };
   $('lens').onclick = e => { const v = e.target.dataset.v; if (v && v !== s.lens) { unlock(); clack(); s.lens = v; s.page = 0; render({ camera: false }); } };
   $('again').onclick = () => { unlock(); clack(); s.page = (s.page + 1) % Math.ceil(stats.rare(s.g, s.y).length / 10); render({ camera: false }); };
   $('back').onclick = goMap;
   $('close').onclick = () => { if (s.prev && win()) { s.view = 'region'; s.region = s.prev; s.name = null; render(); } else goMap(); };
-  $('cup').onclick = startCup;
+  setupShell({
+    open: (name, g) => { stopPlay(); setGender(g); pickName(name); },
+    cup: g => { setGender(g); startCup(); },
+    changed: () => { if (s.view === 'name') $('keep').textContent = keepText(s.name, s.g); },
+  });
+  const here = (tab, go) => document.querySelector(`[data-tab=${tab}]`).addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(); });
+  here('map', () => { unlock(); if (s.view !== 'map') goMap(); });
+  here('cup', openCup);
+  addEventListener('hashchange', () => {
+    const { name, cup } = readLink();
+    if (name) { stopPlay(); setGender(name[1]); pickName(name[2]); }
+    if (cup) { if (cup[1]) setGender(cup[1]); startCup(); }
+  });
   $('left').onclick = () => choose(0);
   $('right').onclick = () => choose(1);
   $('undo').onclick = () => { if (busy || !s.cup.past.length) return; [s.cup.alive, s.cup.next, s.cup.i] = JSON.parse(s.cup.past.pop()); render({ camera: false }); };
@@ -426,14 +453,9 @@ async function start(saved) {
   $('ccall').onclick = () => call($('cmsg'));
   $('stamp').onclick = decide;
   $('keep').onclick = () => {
-    const list = s.tray[s.g], i = list.indexOf(s.name);
-    if (i >= 0) list.splice(i, 1);
-    else if (list.length >= 16) { $('callmsg').textContent = '후보는 16개까지 담을 수 있습니다.'; return; }
-    else list.push(s.name);
-    clack();
-    store.set('tray', s.tray);
-    $('keep').textContent = i >= 0 ? '후보에 담기' : '후보에서 빼기';
-    $('callmsg').textContent = i >= 0 ? `${josa(s.name, '을', '를')} 후보에서 뺐습니다.` : `${josa(s.name, '을', '를')} 담았습니다. 월드컵에 먼저 나갑니다.`;
+    unlock();
+    $('callmsg').textContent = toggleKept(s.name, s.g);
+    $('keep').textContent = keepText(s.name, s.g);
   };
   $('surname').oninput = e => {
     const v = e.target.value.trim(), ok = !v || /^[가-힣]{1,2}$/.test(v);
@@ -446,12 +468,6 @@ async function start(saved) {
   };
   $('cdone').onclick = () => $('card').close();
   $('card').addEventListener('close', () => { world.releaseAll(); goMap(); });
-  $('aboutOpen').onclick = () => $('about').showModal();
-  $('aboutClose').onclick = () => $('about').close();
-  sound.on = store.get('sound', true);
-  const muteText = () => { $('mute').textContent = sound.on ? '소리 켬' : '소리 끔'; $('mute').setAttribute('aria-pressed', sound.on); };
-  $('mute').onclick = () => { sound.on = !sound.on; store.set('sound', sound.on); unlock(); clack(); muteText(); };
-  muteText();
 
   const hits = $('hits');
   const choice = n => el('button', { type: 'button', className: 'chip', textContent: n, onclick: () => found(n) });
@@ -487,5 +503,6 @@ async function start(saved) {
   world.look(s.view, s.region, true);
   render({ camera: false });
   if (asked) { withFont(s.name); world.setInset(insets()); world.look(s.view, s.region, true); } // the name panel is only measurable once drawn
+  if (cupAsked) startCup();
   $('loading').classList.add('gone');
 }
