@@ -7,6 +7,7 @@
 - **이름**: 활자를 집거나 검색(초성 가능)하면 그 이름이 사랑받는 지역이 솟아오릅니다.
 - **이름 월드컵**: 열여섯 이름이 둘씩 겨룹니다. 담아 둔 후보가 먼저 나갑니다.
 - **도장**: 이름을 정하면 도장을 찍은 카드가 나옵니다.
+- **사주 작명** (`saju.html`): 생년월일시로 사주를 세우고, 용신오행·81수리·발음오행을 모두 통과한 이름과 한자를 권합니다. 불용한자는 쓰지 않습니다.
 
 ## 실행
 
@@ -29,6 +30,18 @@ python3 -m http.server 5179
 | `data/rare.json` | 한 해에 꼭 5명이 받고 2008년부터 합계 100명 이하인 이름, 적은 순 | [네임차트](https://www.namechart.kr/) |
 | `data/map.json` | 시도 경계 | 통계청 2018, [southkorea-maps](https://github.com/southkorea/southkorea-maps) |
 
+| `data/hanja.json` | 추천에 쓰는 이름·한자(뜻, 원획, 자원오행)와 성씨 한자 | 직접 고른 목록(`tools/*.txt`)을 아래 두 자료로 검사 |
+| `data/hanja-all.json` | 인명용 한자 9,054자의 원획·오행·불용 표시 (돌림자용) | [대법원 인명용 한자](https://github.com/rutopio/Korean-Name-Hanja-Charset), [Unihan](https://www.unicode.org/charts/unihan.html) |
+
+## 사주 작명의 기준
+
+- 음력·절기·옛 서머타임은 [manseryeok](https://github.com/urstory/manseryeok-js) 1.3.0(MIT)으로 구하고, 일주·시주와 용신은 `src/saju.js`가 계산합니다.
+- 용신은 조후를 먼저 보고 아니면 억부로 정합니다. 유파마다 달라 화면에서 직접 바꿀 수 있습니다.
+- 수리는 원획법이며, 공개된 두 표가 함께 길수로 본 39개만 씁니다.
+- 자원오행은 김만태 교수의 부수 분류를 따르고, 자료마다 다르게 보는 글자는 추천에서 뺍니다.
+- 불용한자는 공식 목록이 없어, 공개된 네 자료 가운데 하나라도 꺼린 글자를 모두 뺍니다. 원문 목록은 싣지 않고 글자마다 표시만 둡니다.
+- 생년월일은 브라우저 안에서만 계산하고 저장하거나 보내지 않습니다.
+
 알아 둘 점
 
 - 법원 통계는 등록일 기준 잠정치이고 20위까지만 공개됩니다. ‘20위 밖’은 0명이 아닙니다.
@@ -36,4 +49,4 @@ python3 -m http.server 5179
 - `tools/build_data.py`는 시도 합계와 전국 합계를 70개 항목에서 대조하고, 어긋나면 멈춥니다. 2019–2022년은 정확히 일치하고, 2023–2024년은 두 이름이 1% 안에서, 2025–2026년은 전남광주 통합 이후 신고분이 빠져 3% 안에서 다릅니다.
 - 한 해 5명 미만인 이름은 한 아이를 가리킬 수 있어 모으지 않습니다.
 
-[three.js](https://threejs.org) 0.170.0(MIT)과 Google Fonts의 Hahmlet, IBM Plex Sans KR(OFL)을 CDN에서 불러옵니다.
+[three.js](https://threejs.org) 0.170.0(MIT)과 Google Fonts의 Hahmlet, IBM Plex Sans KR, Noto Serif KR(OFL)을 CDN에서 불러옵니다.

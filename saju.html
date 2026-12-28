@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>K-Namer 사주 작명</title>
+<meta name="description" content="아이의 생년월일시로 사주를 세우고, 용신오행과 81수리, 발음오행을 모두 통과한 이름과 한자를 추천합니다. 불용한자는 쓰지 않습니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@700&display=swap">
+<!-- Raise every v= together with index.html when publishing. -->
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="saju.css?v=6">
+<script type="importmap">
+{ "imports": {
+  "manseryeok": "https://cdn.jsdelivr.net/npm/@fullstackfamily/manseryeok@1.3.0/dist/index.mjs",
+  "./src/data.js": "./src/data.js?v=6",
+  "./src/sound.js": "./src/sound.js?v=6",
+  "./src/saju.js": "./src/saju.js?v=6",
+  "./src/naming.js": "./src/naming.js?v=6"
+} }
+</script>
+</head>
+<body class="saju">
+<header class="top">
+  <h1>K-Namer <span>사주 작명</span></h1>
+  <div class="tools">
+    <a class="button" href="./">이름 지도</a>
+    <button id="aboutOpen" type="button">기준</button>
+  </div>
+</header>
+
+<main>
+  <form id="birth" autocomplete="off" novalidate>
+    <h2>아이 정보</h2>
+
+    <div class="field">
+      <label for="family">성</label>
+      <div class="row">
+        <input id="family" class="syllable" type="text" maxlength="2" placeholder="김" aria-describedby="familyMsg">
+        <div id="familyHanja" class="chips" role="group" aria-label="성씨 한자"></div>
+      </div>
+      <p id="familyMsg" class="msg" aria-live="polite"></p>
+    </div>
+
+    <div class="field">
+      <span class="label" id="gl">성별</span>
+      <div class="seg" id="gender" role="group" aria-labelledby="gl"><button type="button" data-v="F">여아</button><button type="button" data-v="M">남아</button></div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="dl">태어난 날</span>
+      <div class="seg" id="calendar" role="group" aria-labelledby="dl"><button type="button" data-v="solar">양력</button><button type="button" data-v="lunar">음력</button><button type="button" data-v="leap">음력 윤달</button></div>
+      <div class="row date">
+        <label><input id="y" type="text" inputmode="numeric" maxlength="4" placeholder="2026"><span>년</span></label>
+        <label><input id="m" type="text" inputmode="numeric" maxlength="2" placeholder="5"><span>월</span></label>
+        <label><input id="d" type="text" inputmode="numeric" maxlength="2" placeholder="14"><span>일</span></label>
+      </div>
+      <p id="dateMsg" class="msg" aria-live="polite"></p>
+    </div>
+
+    <div class="field">
+      <label for="time">태어난 시각</label>
+      <div class="row">
+        <input id="time" type="time">
+        <label class="check"><input id="noTime" type="checkbox"> 모릅니다</label>
+      </div>
+      <p id="timeMsg" class="msg" aria-live="polite"></p>
+    </div>
+
+    <div class="field">
+      <label for="place">태어난 곳</label>
+      <select id="place"></select>
+    </div>
+
+    <div class="field">
+      <span class="label" id="cl">이름 글자 수</span>
+      <div class="seg" id="count" role="group" aria-labelledby="cl"><button type="button" data-v="2">두 글자</button><button type="button" data-v="1">한 글자</button></div>
+    </div>
+
+    <div class="field" id="fixedField">
+      <span class="label" id="fl">돌림자 <small>선택</small></span>
+      <div class="seg" id="fixedAt" role="group" aria-labelledby="fl"><button type="button" data-v="">없음</button><button type="button" data-v="0">첫 글자</button><button type="button" data-v="1">끝 글자</button></div>
+      <div id="fixedPick" hidden>
+        <label class="sr" for="fixed">돌림자 한글</label>
+        <input id="fixed" class="syllable" type="text" maxlength="1" placeholder="민">
+        <div id="fixedHanja" class="chips scroll" role="group" aria-label="돌림자 한자"></div>
+      </div>
+      <p id="fixedMsg" class="msg" aria-live="polite"></p>
+    </div>
+
+    <div class="field">
+      <label for="skip">피하고 싶은 글자 <small>선택</small></label>
+      <input id="skip" type="text" maxlength="20" placeholder="예: 가족 이름에 있는 수, 진">
+    </div>
+
+    <details>
+      <summary>세부 기준</summary>
+      <div class="field">
+        <span class="label" id="zl">밤 11시–자정에 태어나면</span>
+        <div class="seg" id="zi" role="group" aria-labelledby="zl"><button type="button" data-v="next">다음 날로</button><button type="button" data-v="same">그날로 (야자시)</button></div>
+      </div>
+      <div class="field">
+        <span class="label" id="sl">시각 기준</span>
+        <div class="seg" id="sun" role="group" aria-labelledby="sl"><button type="button" data-v="sun">태어난 곳의 해</button><button type="button" data-v="clock">시계 그대로</button></div>
+      </div>
+      <div class="field">
+        <span class="label" id="ol">발음오행</span>
+        <div class="seg" id="school" role="group" aria-labelledby="ol"><button type="button" data-v="common">통용 (ㅇㅎ 토)</button><button type="button" data-v="haerye">해례본 (ㅇㅎ 수)</button></div>
+      </div>
+    </details>
+
+    <button type="submit" class="main">이름 추천받기</button>
+    <p class="quiet">생년월일은 이 기기에서만 계산하고, 보내거나 저장하지 않습니다.</p>
+  </form>
+
+  <section id="empty" aria-hidden="true">
+    <div class="pillars ghost"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <p>아이 정보를 넣으면 여덟 글자가 여기에 놓입니다.</p>
+  </section>
+
+  <section id="result" hidden>
+    <div id="chart">
+      <h2 id="chartTitle" tabindex="-1"></h2>
+      <p id="chartDate"></p>
+      <div id="pillars" class="pillars"></div>
+      <ul id="notes"></ul>
+      <h3 id="useTitle"></h3>
+      <p id="useWhy"></p>
+      <div id="elements" role="group" aria-label="용신 고르기"></div>
+      <p class="quiet" id="useHint"></p>
+    </div>
+    <div id="names">
+      <h2 id="nameTitle" aria-live="polite"></h2>
+      <p id="nameNote"></p>
+      <div id="cards"></div>
+      <button id="more" type="button">이름 더 보기</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="pick" aria-labelledby="pickName">
+  <div class="pickHead">
+    <div id="pickName"></div>
+    <button id="pickClose" type="button">닫기</button>
+  </div>
+  <div id="spells" class="chips" role="group" aria-label="한자 고르기"></div>
+  <div id="checks"></div>
+  <div class="foot">
+    <p id="pickMsg" class="msg" aria-live="polite"></p>
+    <div class="acts">
+      <button id="keep" type="button" class="main"></button>
+      <button id="call" type="button">불러 보기</button>
+      <a id="onMap" class="button" href="./">지도에서 보기</a>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="about" aria-labelledby="ah">
+  <h2 id="ah">이름을 고르는 기준</h2>
+  <p>명리학과 성명학은 오래된 풀이 방법이고, 과학으로 확인된 이론은 아닙니다. 유파마다 결과가 달라서, 이 화면이 따른 기준을 모두 적어 둡니다.</p>
+  <h3>사주</h3>
+  <p>음력과 절기는 한국천문연구원 자료로 만든 <a href="https://github.com/urstory/manseryeok-js">만세력 라이브러리</a>로 구합니다. 해는 입춘에, 달은 절기가 드는 순간에 바뀝니다. 시각은 태어난 곳의 경도로 맞추고(서울은 약 32분 이르게), 옛 서머타임도 반영합니다.</p>
+  <h3>용신오행</h3>
+  <p>월지에 가장 큰 무게를 두고 지장간까지 더해 다섯 기운의 비율을 냅니다. 한겨울이나 한여름에 태어나 화나 수가 10%에 못 미치면 온도를 먼저 맞추고(조후), 아니면 일간이 강한지 약한지로 정합니다(억부). 한자의 오행은 <a href="http://namestory.dsso.kr/bbs/board.php?bo_table=sub3_1&wr_id=19">김만태 교수의 부수 분류</a>를 따르고, 자료마다 다르게 보는 글자는 추천에서 뺐습니다.</p>
+  <h3>수리오행</h3>
+  <p>획수는 부수를 본래 글자로 세는 원획법입니다(氵는 4획, 艹는 6획). 원격·형격·이격·정격이 모두 길수여야 합니다. 길수는 <a href="https://www.irum.com/Resource/Notify/10155">한국작명연구원 표</a>와 <a href="https://m.cafe.daum.net/sinbisaju/ZuRA/81">작명요결 표</a>가 함께 좋다고 본 39개입니다. 일부 책이 여자 이름에 꺼리는 21·23·33·39수는 따로 막지 않았습니다.</p>
+  <h3>발음오행</h3>
+  <p>앞 글자의 받침(없으면 첫소리)과 다음 글자의 첫소리가 상극이면 뺍니다. ㅇㅎ과 ㅁㅂㅍ을 토와 수 가운데 어디에 두는지는 유파가 갈려, 세부 기준에서 바꿀 수 있습니다.</p>
+  <h3>불용한자</h3>
+  <p>공식 목록은 없습니다. 공개된 네 자료(<a href="https://m.cafe.daum.net/han-ja-dalin/Okck/155">1</a>, <a href="https://m.cafe.daum.net/aoma1004/J4bW/10">2</a>, <a href="https://m.cafe.daum.net/jeikyeong/Ebs4/22">3</a>, <a href="https://htype2019.bcafe75.com/entry/%EC%9D%B4%EB%A6%84%EC%97%90-%EC%82%AC%EC%9A%A9%ED%95%98%EB%A9%B4-%EC%A2%8B%EC%A7%80-%EC%95%8A%EC%9D%80-%EB%B6%88%EC%9A%A9%ED%95%9C%EC%9E%90%E4%B8%8D%E7%94%A8%E6%BC%A2%E5%AD%97/">4</a>) 가운데 하나라도 꺼린 글자는 추천하지 않습니다.</p>
+  <h3>한자</h3>
+  <p>추천 글자는 모두 <a href="https://github.com/rutopio/Korean-Name-Hanja-Charset">대법원 인명용 한자 목록</a>(2024년 6월 기준)에 있습니다. 출생신고 전에 <a href="https://efamily.scourt.go.kr/">전자가족관계등록시스템</a>에서 한 번 더 확인하세요.</p>
+  <button id="aboutClose" type="button" class="main">닫기</button>
+</dialog>
+
+<script type="module" src="src/saju-page.js?v=6"></script>
+</body>
+</html>

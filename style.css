@@ -33,6 +33,8 @@ button:active { transform: translateY(1px); }
 button.main { background: var(--tone); border-color: var(--deep); color: var(--ontone); font-weight: 600; }
 button.main:hover { background: var(--tone); filter: brightness(1.05); }
 button:disabled { opacity: .5; cursor: default; }
+a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; font-weight: 500; text-decoration: none; background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; white-space: nowrap; }
+a.button:hover { background: var(--press); }
 input { font: inherit; font-size: 16px; color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; min-height: 44px; padding: 0 12px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 a { color: inherit; }
@@ -159,8 +161,9 @@ dialog[open] .seal { animation: press .34s .25s cubic-bezier(.3, 0, .2, 1) backw
 
 @media (max-width: 760px) {
   header { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
-  h1 { font-size: 20px; }
-  .tools button { padding: 0 10px; font-size: 14px; }
+  h1 { font-size: 20px; white-space: nowrap; }
+  body:not(.saju) h1 span { display: none; }
+  .tools button, .tools a.button { padding: 0 10px; font-size: 14px; }
   #search { grid-column: 1 / -1; order: 3; }
   #filters { top: calc(116px + env(safe-area-inset-top, 0px)); flex-direction: row; right: var(--pad); justify-content: space-between; }
   .seg button { padding: 0 8px; font-size: 14px; }

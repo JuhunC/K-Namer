@@ -22,6 +22,10 @@ async function start(saved) {
     surname: store.get('surname', ''), tray: store.get('tray', { F: [], M: [] }), ...saved?.state,
   };
   if (s.view === 'duel' && !s.cup) s.view = 'map';
+  // saju.html links here with #F-이름 or #M-이름.
+  let asked = null;
+  try { asked = decodeURIComponent(location.hash).match(/^#([FM])-([가-힣]{1,5})$/); } catch { /* not one of our links */ }
+  if (asked) { Object.assign(s, { g: asked[1], view: 'name', name: asked[2] }); history.replaceState(null, '', location.pathname + location.search); }
   let stats, map, world;
   try {
     const mapReq = fetch('data/map.json' + version).then(r => r.json());
@@ -482,5 +486,6 @@ async function start(saved) {
   world.setInset(insets());
   world.look(s.view, s.region, true);
   render({ camera: false });
+  if (asked) { withFont(s.name); world.setInset(insets()); world.look(s.view, s.region, true); } // the name panel is only measurable once drawn
   $('loading').classList.add('gone');
 }

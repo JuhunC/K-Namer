@@ -9,14 +9,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <!-- Raise every v= together when publishing, so browsers never mix cached files from two versions. -->
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./src/data.js": "./src/data.js?v=5",
-  "./src/scene.js": "./src/scene.js?v=5",
-  "./src/sound.js": "./src/sound.js?v=5"
+  "./src/data.js": "./src/data.js?v=6",
+  "./src/scene.js": "./src/scene.js?v=6",
+  "./src/sound.js": "./src/sound.js?v=6"
 } }
 </script>
 </head>
@@ -36,6 +36,7 @@
   </form>
   <div class="tools">
     <button id="mute" type="button" aria-pressed="true" title="소리">소리 켬</button>
+    <a class="button" href="saju.html">사주 작명</a>
     <button id="aboutOpen" type="button">자료</button>
   </div>
 </header>
@@ -125,6 +126,6 @@
 </dialog>
 
 <div id="loading"><p>활자를 놓는 중입니다</p></div>
-<script type="module" src="src/app.js?v=5"></script>
+<script type="module" src="src/app.js?v=6"></script>
 </body>
 </html>
