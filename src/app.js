@@ -2,7 +2,8 @@
 import { loadStats, isName, calling, num, GENDER } from './data.js';
 import { createWorld, ANCHOR, NATIONAL } from './scene.js';
 import { unlock, clack, pluck, callName } from './sound.js';
-import { $, el, store, savedGender, kept, keepText, toggleKept, setupShell, showTab } from './shell.js';
+import { drawPicture } from './picture.js';
+import { $, el, store, savedGender, board, keepText, toggleKept, setupShell, showTab } from './shell.js';
 
 const phone = matchMedia('(max-width: 760px), (max-width: 900px) and (min-height: 501px)'); // the same rule as in style.css
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -295,9 +296,9 @@ async function start(saved) {
   }
 
   /* ---------- tournament ---------- */
-  // Sixteen names: the saved ones first, then whatever the map was showing. Also says where they came from.
+  // Sixteen names: the saved ones first (with the family's, when they sent some), then whatever the map was showing. Also says where they came from.
   function seeds() {
-    const pool = [...kept(s.g)], mine = pool.length, region = win() && (s.view === 'region' ? s.region : s.view === 'name' && s.prev);
+    const pool = board(s.g).slice(0, 16), mine = pool.length, region = win() && (s.view === 'region' ? s.region : s.view === 'name' && s.prev);
     const [from, source] = region ? [stats.regional(s.g, win(), region), `${region} 이름`] // short enough for one line on a phone
       : lens() === 'rare' ? [rareSixteen(), '희귀 이름']
       : era() ? [[s.y, ...stats.eraYears, 2008].flatMap(y => stats.national(s.g, y)), `${s.y}년부터`] // a top ten is too short for sixteen, so later lists fill in
@@ -401,8 +402,38 @@ async function start(saved) {
     $('facts').replaceChildren(...facts.map(f => el('li', { textContent: f })));
     $('cmsg').textContent = '';
     s.cardText = [`${n} (${GENDER[g]})`, ...facts, `자료: 대한민국 법원 상위 출생신고 이름 현황${few ? ', 네임차트' : ''}`].join('\n');
+    paint({
+      name: n, gender: g, made: document.querySelector('.made').textContent, seal: chars, facts, ranks: Object.fromEntries(on.map(h => [h.r, h.hit.rank])),
+      where: on.length ? `${span(w)}, 진할수록 순위가 높은 곳` : `${span(w)} 시도별 순위에는 없는 이름`, source: `자료: 대한민국 법원${few ? ', 네임차트' : ''}`,
+    });
     if (!$('card').open) $('card').showModal();
   }
+  // The picture is drawn as soon as the card opens, because a phone only lets a tap share something that is already there.
+  let picture = null;
+  function paint(card) {
+    picture = { file: null, url: null };
+    const mine = picture, file = `K-Namer-${card.name}.png`;
+    $('cpic').hidden = $('csend').hidden = true;
+    $('csave').disabled = true;
+    mine.ready = drawPicture(card, map).then(blob => {
+      if (picture !== mine) return;
+      mine.file = new File([blob], file, { type: 'image/png' });
+      mine.url = URL.createObjectURL(blob);
+      $('csave').disabled = false;
+      $('csend').hidden = !navigator.canShare?.({ files: [mine.file] });
+    }).catch(e => { console.error(e); if (picture === mine) $('cmsg').textContent = '그림을 만들지 못했습니다. 글로 복사해 주세요.'; });
+  }
+  $('csave').onclick = () => {
+    el('a', { href: picture.url, download: picture.file.name }).click();
+    const touch = matchMedia('(pointer: coarse)').matches; // some phone apps block downloads, and there a long press on the picture works
+    $('cpic').hidden = !touch;
+    $('cpic').src = picture.url;
+    $('cpic').alt = `${$('cname').textContent} 이름 그림`;
+    $('cmsg').textContent = touch ? '그림을 저장했습니다. 보이지 않으면 아래 그림을 길게 눌러 저장하세요.' : '그림을 저장했습니다. 내려받은 파일에서 볼 수 있습니다.';
+  };
+  $('csend').onclick = async () => {
+    try { await navigator.share({ files: [picture.file] }); $('cmsg').textContent = '그림을 보냈습니다.'; } catch (e) { if (e.name !== 'AbortError') $('csave').click(); }
+  };
 
   /* ---------- autoplay ---------- */
   let timer = null;
@@ -467,7 +498,7 @@ async function start(saved) {
     try { await navigator.clipboard.writeText(s.cardText); $('cmsg').textContent = '복사했습니다.'; } catch { $('cmsg').textContent = '복사가 막혀 있습니다. 화면을 길게 눌러 글을 선택해 주세요.'; }
   };
   $('cdone').onclick = () => $('card').close();
-  $('card').addEventListener('close', () => { world.releaseAll(); goMap(); });
+  $('card').addEventListener('close', () => { if (picture?.url) URL.revokeObjectURL(picture.url); picture = null; world.releaseAll(); goMap(); });
 
   const hits = $('hits');
   const choice = n => el('button', { type: 'button', className: 'chip', textContent: n, onclick: () => found(n) });
