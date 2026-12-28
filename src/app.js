@@ -11,6 +11,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('knamer:' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 
+const version = new URL(import.meta.url).search; // the ?v= from index.html, passed on to the data files
+
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
 
@@ -22,8 +24,8 @@ async function start(saved) {
   if (s.view === 'duel' && !s.cup) s.view = 'map';
   let stats, map, world;
   try {
-    const mapReq = fetch('data/map.json').then(r => r.json());
-    stats = await loadStats('data/names.json', 'data/rare.json');
+    const mapReq = fetch('data/map.json' + version).then(r => r.json());
+    stats = await loadStats('data/names.json' + version, 'data/rare.json' + version);
     map = await mapReq;
     // Blocks are painted on canvas, so the display font has to be ready first (but never block on it).
     const font = Promise.all([document.fonts.load('800 100px Hahmlet', stats.allText), document.fonts.load('600 100px Hahmlet', '동서남해')]);
