@@ -9,16 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@700&display=swap">
 <!-- Raise every v= together with index.html when publishing. -->
-<link rel="stylesheet" href="style.css?v=7">
-<link rel="stylesheet" href="saju.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="saju.css?v=8">
 <script type="importmap">
 { "imports": {
   "manseryeok": "https://cdn.jsdelivr.net/npm/@fullstackfamily/manseryeok@1.3.0/dist/index.mjs",
-  "./src/data.js": "./src/data.js?v=7",
-  "./src/sound.js": "./src/sound.js?v=7",
-  "./src/shell.js": "./src/shell.js?v=7",
-  "./src/saju.js": "./src/saju.js?v=7",
-  "./src/naming.js": "./src/naming.js?v=7"
+  "./src/data.js": "./src/data.js?v=8",
+  "./src/sound.js": "./src/sound.js?v=8",
+  "./src/together.js": "./src/together.js?v=8",
+  "./src/shell.js": "./src/shell.js?v=8",
+  "./src/saju.js": "./src/saju.js?v=8",
+  "./src/naming.js": "./src/naming.js?v=8"
 } }
 </script>
 </head>
@@ -113,7 +114,7 @@
       </div>
     </details>
 
-    <div class="go"><button type="submit" class="main">이름 추천받기</button></div>
+    <div class="go"><button id="toCheck" type="button">이름 풀이</button><button type="submit" class="main">이름 추천받기</button></div>
     <p class="quiet">생년월일은 이 기기에서만 계산하고 어디에도 보내지 않습니다. 이 창을 닫으면 지워집니다.</p>
   </form>
 
@@ -133,6 +134,18 @@
       <div id="elements" role="group" aria-label="용신 고르기"></div>
       <p class="quiet" id="useHint"></p>
     </div>
+    <div id="check">
+      <h2>이름 풀이</h2>
+      <p>생각해 둔 이름이 이 사주에 맞는지, 어떤 한자가 어울리는지 봅니다.</p>
+      <form id="checkForm" autocomplete="off" novalidate>
+        <span id="checkFamily" class="block fam" aria-hidden="true"></span>
+        <label class="sr" for="given">성을 뺀 이름</label>
+        <input id="given" type="text" maxlength="4" placeholder="서윤" enterkeyhint="go" aria-describedby="givenMsg">
+        <button type="submit" class="main">풀이하기</button>
+      </form>
+      <p id="givenMsg" class="msg" aria-live="polite"></p>
+      <div id="givenKept" role="group" aria-label="담아 둔 후보 풀이"></div>
+    </div>
     <div id="names">
       <h2 id="nameTitle" aria-live="polite"></h2>
       <p id="nameNote"></p>
@@ -147,7 +160,12 @@
     <div id="pickName"></div>
     <button id="pickClose" type="button">닫기</button>
   </div>
-  <div id="spells" class="chips" role="group" aria-label="한자 고르기"></div>
+  <p id="verdict" aria-live="polite"></p>
+  <div id="spells" class="chips" role="group" aria-label="어울리는 한자"></div>
+  <details id="hand">
+    <summary><span>한자 직접 고르기 <small>인명용 한자 전체</small></span></summary>
+    <div id="letters"></div>
+  </details>
   <div id="checks"></div>
   <div class="foot">
     <p id="pickMsg" class="msg" aria-live="polite"></p>
@@ -174,8 +192,10 @@
   <p>공식 목록은 없습니다. 공개된 네 자료(<a href="https://m.cafe.daum.net/han-ja-dalin/Okck/155">1</a>, <a href="https://m.cafe.daum.net/aoma1004/J4bW/10">2</a>, <a href="https://m.cafe.daum.net/jeikyeong/Ebs4/22">3</a>, <a href="https://htype2019.bcafe75.com/entry/%EC%9D%B4%EB%A6%84%EC%97%90-%EC%82%AC%EC%9A%A9%ED%95%98%EB%A9%B4-%EC%A2%8B%EC%A7%80-%EC%95%8A%EC%9D%80-%EB%B6%88%EC%9A%A9%ED%95%9C%EC%9E%90%E4%B8%8D%E7%94%A8%E6%BC%A2%E5%AD%97/">4</a>) 가운데 하나라도 꺼린 글자는 추천하지 않습니다.</p>
   <h3>한자</h3>
   <p>추천 글자는 모두 <a href="https://github.com/rutopio/Korean-Name-Hanja-Charset">대법원 인명용 한자 목록</a>(2024년 6월 기준)에 있습니다. 출생신고 전에 <a href="https://efamily.scourt.go.kr/">전자가족관계등록시스템</a>에서 한 번 더 확인하세요.</p>
+  <h3>이름 풀이</h3>
+  <p>생각해 둔 이름도 추천과 똑같은 네 가지 기준으로 봅니다. 하나가 어긋난다고 나쁜 이름이라는 뜻은 아닙니다. 이 화면이 따른 기준에 맞지 않는다는 뜻입니다.</p>
 </dialog>
 
-<script type="module" src="src/saju-page.js?v=7"></script>
+<script type="module" src="src/saju-page.js?v=8"></script>
 </body>
 </html>

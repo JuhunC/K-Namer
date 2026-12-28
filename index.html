@@ -9,15 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <!-- Raise every v= together when publishing, so browsers never mix cached files from two versions. -->
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./src/data.js": "./src/data.js?v=7",
-  "./src/scene.js": "./src/scene.js?v=7",
-  "./src/sound.js": "./src/sound.js?v=7",
-  "./src/shell.js": "./src/shell.js?v=7"
+  "./src/data.js": "./src/data.js?v=8",
+  "./src/scene.js": "./src/scene.js?v=8",
+  "./src/sound.js": "./src/sound.js?v=8",
+  "./src/together.js": "./src/together.js?v=8",
+  "./src/shell.js": "./src/shell.js?v=8",
+  "./src/picture.js": "./src/picture.js?v=8"
 } }
 </script>
 </head>
@@ -111,9 +113,12 @@
   <div class="acts">
     <button id="ccall" type="button">불러 보기</button>
     <button id="ccopy" type="button">글로 복사</button>
+    <button id="csave" type="button">그림 저장</button>
+    <button id="csend" type="button" hidden>그림 보내기</button>
     <button id="cdone" type="button" class="main">지도로 돌아가기</button>
   </div>
   <p id="cmsg" aria-live="polite"></p>
+  <img id="cpic" alt="" hidden>
 </dialog>
 
 <dialog id="about" aria-labelledby="ah">
@@ -125,9 +130,10 @@
   <p>시도 합계가 전국 합계와 맞는지 70개 항목으로 대조했습니다. 2019–2022년은 모두 정확히 맞고, 2023–2024년은 두 이름이 1% 안에서 어긋납니다.</p>
   <p>2026년 7월 1일 광주와 전남이 전남광주통합특별시로 합쳐졌습니다. 2025–2026년 광주·전남 순위에는 통합 이후 신고분이 빠져 있어, 이 지도는 두 지역을 나누어 그립니다.</p>
   <p>지도 경계는 통계청 2018년 자료(<a href="https://github.com/southkorea/southkorea-maps">southkorea-maps</a>)이며, 독도는 보이도록 크게 그렸습니다.</p>
+  <p>‘함께 고르기’ 링크와 이름 그림은 이 기기에서 만들고, 어디에도 올리지 않습니다. 링크에는 이름 후보와 보내는 사람만 들어갑니다. 이름을 정한 뒤 저장하거나 보내는 그림에는 성과 이름이 함께 적힙니다.</p>
 </dialog>
 
 <div id="loading"><p>활자를 놓는 중입니다</p></div>
-<script type="module" src="src/app.js?v=7"></script>
+<script type="module" src="src/app.js?v=8"></script>
 </body>
 </html>

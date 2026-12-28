@@ -1,4 +1,4 @@
-// Finds names that pass all three checks: 용신오행, 81수리 and 발음오행. No DOM here.
+// Finds names that pass all three checks (용신오행, 81수리, 발음오행) and judges a name someone already has. No DOM here.
 import { relation, feeds, restrainedBy } from './saju.js';
 
 // Numbers that two published 81수리 tables both call good (irum.com and a 작명요결 copy). Any other number fails.
@@ -34,6 +34,31 @@ export function frames(surname, a, b = 0) {
   return { n, ok: n.every((x, i) => GOOD.has(x) || (!b && i === 2)) };
 }
 
+/** One spelling against the two checks that hanja decide. opt: { strokes, use }.
+ *  element is 'ok', 'bad', or 'open' when sources disagree about a letter. A 돌림자 is given, so it is never held against the name. */
+export function judge(opt, letters) {
+  const free = letters.filter(x => !x.fixed), f = frames(opt.strokes, letters[0].strokes, letters[1]?.strokes);
+  const element = free.some(x => x.element === restrainedBy(opt.use)) ? 'bad' : free.some(x => !x.element) ? 'open' : letters.some(x => x.element === opt.use) ? 'ok' : 'bad';
+  return { element, frames: f.n, numbers: f.ok };
+}
+/** How well the letters serve the chart. A lower order means a more familiar letter. */
+const worth = (opt, letters) => {
+  const gain = letters.reduce((n, { element: e }) => n + (e === opt.use ? 10 : e === opt.aid ? 7 : e === feeds(opt.use) ? 1 : 3), 0) / letters.length;
+  return gain * 2 - letters.reduce((n, x) => n + x.order, 0) * 0.7;
+};
+/** Hanja for a name someone already has in mind: spellings that pass both checks, or the nearest misses when none does.
+ *  lists holds the letters to try for each syllable. */
+export function spellName(opt, lists) {
+  const all = [];
+  for (const a of lists[0]) for (const b of lists[1] ?? [null]) {
+    if (b && a.hanja === b.hanja) continue;
+    const letters = b ? [a, b] : [a], j = judge(opt, letters);
+    all.push({ letters, hits: (j.element === 'ok') + j.numbers, score: worth(opt, letters) });
+  }
+  const most = all.reduce((n, x) => Math.max(n, x.hits), 0);
+  return { spell: all.filter(x => x.hits === most).sort((x, y) => y.score - x.score).slice(0, 12), pass: most === 2 };
+}
+
 // Everyday words and slips of the tongue that a syllable pair can spell by accident.
 const WORDS = new Set(('지지 나나 아나 소주 소지 유산 유지 유서 유기 유언 유해 우유 우기 주지 주사 주인 주소 주유 주기 주리 수리 수소 수주 수해 시인 시소 시해 시비 시기 시도 이자 이상 이기 이해 이유 이주 이사 이익 이의 ' +
   '가지 가해 가주 가서 가정 가수 가사 가명 가상 다리 다수 도리 도주 도산 도지 도서 도수 도시 도청 미수 미인 미지 미정 보지 보수 보기 보석 보상 보안 자지 자주 재수 재해 재주 재상 재기 재미 재선 정지 정리 정신 정상 정서 정수 정도 정자 정기 정의 정화 ' +
@@ -54,7 +79,7 @@ const slips = (family, given) => SLIPS.some(w => (family + given).startsWith(w))
  * Returns names, best first. Each carries every hanja spelling that passes.
  */
 export function suggest(opt, pool, picks, flow = () => 0) {
-  const avoid = restrainedBy(opt.use), { fixed } = opt;
+  const { fixed } = opt;
   const base = opt.count === 1 ? pool[opt.gender + '1'] : pool[opt.gender];
   const natural = new Set(base), names = new Set(base);
   if (opt.count === 2) {
@@ -74,14 +99,9 @@ export function suggest(opt, pool, picks, flow = () => 0) {
     const spell = [];
     const firsts = letters(name[0], 0), seconds = name[1] ? letters(name[1], 1) : [null];
     for (const a of firsts) for (const b of seconds) {
-      const both = b ? [a, b] : [a], elements = both.map(x => x.element);
-      if (!elements.includes(opt.use)) continue;                                   // 용신 has to be there
-      if (both.some(x => x.element === avoid && !x.fixed)) continue;               // and nothing that restrains it
       if (b && a.hanja === b.hanja) continue;
-      const f = frames(opt.strokes, a.strokes, b?.strokes);
-      if (!f.ok) continue;
-      const gain = elements.reduce((n, e) => n + (e === opt.use ? 10 : e === opt.aid ? 7 : e === feeds(opt.use) ? 1 : 3), 0) / both.length;
-      spell.push({ letters: both, frames: f.n, score: gain * 2 - both.reduce((n, x) => n + x.order, 0) * 0.7 });
+      const both = b ? [a, b] : [a], j = judge(opt, both);
+      if (j.element === 'ok' && j.numbers) spell.push({ letters: both, score: worth(opt, both) });
     }
     if (!spell.length) continue;
     spell.sort((x, y) => y.score - x.score);
