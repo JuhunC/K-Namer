@@ -9,14 +9,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <!-- Raise every v= together when publishing, so browsers never mix cached files from two versions. -->
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./src/data.js": "./src/data.js?v=6",
-  "./src/scene.js": "./src/scene.js?v=6",
-  "./src/sound.js": "./src/sound.js?v=6"
+  "./src/data.js": "./src/data.js?v=7",
+  "./src/scene.js": "./src/scene.js?v=7",
+  "./src/sound.js": "./src/sound.js?v=7",
+  "./src/shell.js": "./src/shell.js?v=7"
 } }
 </script>
 </head>
@@ -26,18 +27,23 @@
 <div id="tip" role="status" hidden></div>
 
 <header>
-  <h1>K-Namer <span>이름 지도</span></h1>
+  <h1>K-Namer</h1>
+  <nav id="tabs" aria-label="화면">
+    <a href="./" data-tab="map" aria-current="page">이름 지도</a>
+    <a href="saju.html" data-tab="saju">사주 작명</a>
+    <a href="./#cup" data-tab="cup">월드컵</a>
+    <button type="button" data-tab="keep" aria-haspopup="dialog">후보<b id="keptCount" hidden></b></button>
+  </nav>
   <form id="search" role="search" autocomplete="off">
     <label class="sr" for="q">이름 찾기</label>
-    <input id="q" type="search" placeholder="이름 또는 초성 (예: ㄷㅇ)" maxlength="8" enterkeyhint="search" autocomplete="off" aria-describedby="qmsg">
+    <input id="q" type="search" placeholder="이름·초성 찾기" maxlength="8" enterkeyhint="search" autocomplete="off" aria-describedby="qmsg">
     <button type="submit">찾기</button>
     <div id="hits" hidden></div>
     <p id="qmsg" aria-live="polite"></p>
   </form>
   <div class="tools">
-    <button id="mute" type="button" aria-pressed="true" title="소리">소리 켬</button>
-    <a class="button" href="saju.html">사주 작명</a>
-    <button id="aboutOpen" type="button">자료</button>
+    <button id="mute" class="icon" type="button" aria-label="소리" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+    <button id="aboutOpen" type="button">안내</button>
   </div>
 </header>
 
@@ -52,18 +58,15 @@
 
 <section id="dock" aria-label="연도">
   <div class="line">
-    <button id="back" type="button">지도로</button>
     <p id="headline" aria-live="polite"></p>
     <button id="again" type="button" hidden>다음 열 개</button>
-    <button id="cup" type="button" class="main">이름 월드컵</button>
-  </div>
-  <div class="time">
     <button id="play" type="button" aria-label="연도 자동 재생">재생</button>
-    <div class="years">
-      <div id="ticks" aria-hidden="true"></div>
-      <input id="year" type="range" min="0" max="24" step="1" aria-label="연도">
-      <div class="scale" aria-hidden="true"><span><span class="wide">19</span>88</span><span id="y98"><span class="wide">19</span>98</span><span id="y08">2008</span><span id="split">2019<span class="wide">부터 지역별</span></span><span>2026</span></div>
-    </div>
+    <button id="back" type="button">지도로</button>
+  </div>
+  <div class="years">
+    <div id="ticks" aria-hidden="true"></div>
+    <input id="year" type="range" min="0" max="24" step="1" aria-label="연도">
+    <div class="scale" aria-hidden="true"><span><span class="wide">19</span>88</span><span id="y98"><span class="wide">19</span>98</span><span id="y08">2008</span><span id="split">2019<span class="wide">부터 지역별</span></span><span>2026</span></div>
   </div>
 </section>
 
@@ -76,12 +79,13 @@
   </div>
   <p id="smsg" aria-live="polite"></p>
   <p id="story"></p>
+  <button id="flip" type="button" hidden></button>
   <div id="skyline" role="group" aria-label="연도별 전국 신고 건수"></div>
   <p id="skynote"></p>
   <div class="acts">
-    <button id="stamp" type="button" class="main">이 이름으로 정하기</button>
     <button id="call" type="button">불러 보기</button>
     <button id="keep" type="button">후보에 담기</button>
+    <button id="stamp" type="button" class="main">이름 정하기</button>
   </div>
   <p id="callmsg" aria-live="polite"></p>
   <div id="alike"></div>
@@ -90,12 +94,11 @@
 <section id="tray" aria-label="담아 둔 후보" hidden></section>
 
 <section id="duel" aria-label="이름 월드컵">
-  <p id="round" aria-live="polite"></p>
+  <div class="line"><button id="undo" type="button">되돌리기</button><p id="round" aria-live="polite"></p><button id="quit" type="button">그만하기</button></div>
   <div class="corners">
     <button id="left" type="button"></button>
     <button id="right" type="button"></button>
   </div>
-  <div class="line"><button id="undo" type="button">되돌리기</button><button id="quit" type="button">그만하기</button></div>
 </section>
 
 <dialog id="card" aria-labelledby="cname">
@@ -114,7 +117,7 @@
 </dialog>
 
 <dialog id="about" aria-labelledby="ah">
-  <h2 id="ah">자료와 읽는 법</h2>
+  <div class="head"><h2 id="ah">자료와 읽는 법</h2><button id="aboutClose" type="button">닫기</button></div>
   <p>이름 순위는 대한민국 법원 <a href="https://stfamily.scourt.go.kr/st/StFrrStatcsView.do?pgmId=090000000025">전자가족관계등록통계시스템의 ‘상위 출생신고 이름 현황’</a>입니다. 출생신고 등록일 기준 잠정치이고, 법원은 해마다 20위까지만 공개합니다. 그래서 ‘20위 밖’은 0명이라는 뜻이 아닙니다.</p>
   <p>연도별 전국 순위는 2008년부터 2026년 10월까지, 시도별 순위는 2019년부터 두 해씩 묶어 담았습니다. (그 이전 시도별 순위는 법원 화면에서 조회할 수 있지만 이 지도에는 없습니다.) 법원 자료를 정리한 <a href="https://seq.kr/life/name-ranking">꿀도구</a>의 파일을 쓰고, 빠져 있던 2021–2022년 서울은 2026년 12월 28일 법원 화면에서 직접 옮겼습니다.</p>
   <p>1988년과 1998년은 <a href="https://www.fnnews.com/news/200901231312518490">대법원이 2009년 1월에 발표한 전국 상위 10위</a>입니다. 순위만 발표되어 건수와 시도별 순위가 없고, 그 사이의 해는 비어 있습니다.</p>
@@ -122,10 +125,9 @@
   <p>시도 합계가 전국 합계와 맞는지 70개 항목으로 대조했습니다. 2019–2022년은 모두 정확히 맞고, 2023–2024년은 두 이름이 1% 안에서 어긋납니다.</p>
   <p>2026년 7월 1일 광주와 전남이 전남광주통합특별시로 합쳐졌습니다. 2025–2026년 광주·전남 순위에는 통합 이후 신고분이 빠져 있어, 이 지도는 두 지역을 나누어 그립니다.</p>
   <p>지도 경계는 통계청 2018년 자료(<a href="https://github.com/southkorea/southkorea-maps">southkorea-maps</a>)이며, 독도는 보이도록 크게 그렸습니다.</p>
-  <button id="aboutClose" type="button" class="main">닫기</button>
 </dialog>
 
 <div id="loading"><p>활자를 놓는 중입니다</p></div>
-<script type="module" src="src/app.js?v=6"></script>
+<script type="module" src="src/app.js?v=7"></script>
 </body>
 </html>
