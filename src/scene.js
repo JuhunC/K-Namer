@@ -1,4 +1,5 @@
-// The 3D world: a white porcelain Korea in a celadon sea, with names as movable type blocks.
+// The 3D world: a white Korea in a pastel sea, with names as movable type blocks.
+// Colour rule: the two tones are blush pink and sky blue, always pastel. Strong red and blue on a map of Korea read as party colours.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -87,7 +88,7 @@ export function createWorld({ canvas, labels, map, reduced, onPick, onHover }) {
   const rimMat = new THREE.MeshStandardMaterial({ roughness: 0.4 });
   function palette() {
     const css = getComputedStyle(document.documentElement);
-    for (const k of ['sea', 'fog', 'crack', 'land', 'cobalt', 'peak', 'girl', 'boy', 'glyph', 'seaname', 'rare']) pal[k] = css.getPropertyValue('--' + k).trim();
+    for (const k of ['sea', 'fog', 'crack', 'land', 'line', 'peak', 'girl', 'boy', 'glyph', 'seaname', 'rare', 'girl-deep', 'boy-deep']) pal[k] = css.getPropertyValue('--' + k).trim();
     const night = css.getPropertyValue('--night').trim() === '1';
     scene.background = new THREE.Color(pal.fog);
     scene.fog.color.set(pal.fog);
@@ -95,10 +96,10 @@ export function createWorld({ canvas, labels, map, reduced, onPick, onHover }) {
     seaMat.map?.dispose();
     seaMat.map = crackle(pal.sea, pal.crack);
     seaMat.needsUpdate = true;
-    lineMat.color.set(pal.cobalt);
+    lineMat.color.set(pal.line);
     plinthMat.color.set(pal.land);
     peakMat.color.set(pal.peak);
-    rimMat.color.set(pal.cobalt);
+    rimMat.color.set(pal.line);
     hemi.intensity = night ? 1.15 : 1.75;
     sun.intensity = night ? 1.5 : 2.1;
     for (const r in landMats) paintRegion(r);
@@ -108,7 +109,7 @@ export function createWorld({ canvas, labels, map, reduced, onPick, onHover }) {
     landMats[r].color.set(pal.land).lerp(new THREE.Color(t.color || pal.land), t.amount);
   }
 
-  // Goryeo celadon crackle: thin lines where two nearest glaze cells meet.
+  // Fine glaze crackle on the water: thin lines where two nearest glaze cells meet.
   function crackle(base, line) {
     const n = 512, cells = 64, cv = document.createElement('canvas');
     cv.width = cv.height = n;
@@ -257,12 +258,12 @@ export function createWorld({ canvas, labels, map, reduced, onPick, onHover }) {
     const c = cv.getContext('2d');
     c.fillStyle = pal[tone];
     c.fillRect(0, 0, n, n);
-    const plain = tone === 'rare'; // rare names are unglazed: cobalt on white porcelain
-    c.strokeStyle = plain ? pal.cobalt : 'rgba(255,255,255,.34)';
+    const plain = tone === 'rare'; // rare names stay white, with only a thin frame
+    c.strokeStyle = plain ? pal.line : 'rgba(255,255,255,.75)';
     c.lineWidth = 4;
     c.strokeRect(20, 20, n - 40, n - 40);
     if (!ch) return finish();
-    c.fillStyle = plain ? pal.cobalt : pal.glyph;
+    c.fillStyle = pal.glyph;
     c.font = `800 172px Hahmlet, "Apple SD Gothic Neo", "Malgun Gothic", serif`;
     c.textAlign = 'center';
     const m = c.measureText(ch);
@@ -438,7 +439,7 @@ export function createWorld({ canvas, labels, map, reduced, onPick, onHover }) {
       const mid = a.clone().lerp(b, 0.55);
       mid.y += 2.2 + a.distanceTo(b) * 0.16;
       const geo = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 48, width, 6);
-      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: pal[tone], roughness: 0.5 }));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: pal[tone + '-deep'], roughness: 0.5 }));
       const total = geo.index.count;
       geo.setDrawRange(0, 0);
       threadGroup.add(mesh);

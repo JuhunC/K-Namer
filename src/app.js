@@ -42,7 +42,7 @@ async function start(saved) {
   const win = () => stats.windowOf(s.y);
   const span = w => w.replace('-', '–') + '년';
   const lens = () => (s.lens === 'rare' || win() ? s.lens : 'nation');
-  // White porcelain type for names the court's top 20 has never listed for this gender.
+  // Plain white type for names the court's top 20 has never listed for this gender.
   const nameTone = n => (stats.listed(n, s.g) ? tone() : 'rare');
   // A repeatable shuffle, so the same ten stay on the map until the person asks for others.
   function rarePick(count) {
@@ -299,9 +299,10 @@ async function start(saved) {
       const ra = stats.regionRank(a, s.g, w, r)?.rank ?? 99, rb = stats.regionRank(b, s.g, w, r)?.rank ?? 99;
       side[r] = ra === rb ? null : ra < rb ? 'girl' : 'boy';
     }
-    world.setRegions(r => (side[r] ? { lift: 0.55, color: world.pal[side[r]], amount: 0.72, delay: 420 } : {}));
+    // The land stays white here. Filling provinces in two colours looks like an election map, whatever the colours are.
+    world.setRegions(r => (side[r] ? { lift: 0.55, delay: 420 } : {}));
     world.setThreads(stats.regions.filter(r => side[r]).map((r, i) => ({ slot: side[r] === 'girl' ? 'left' : 'right', region: r, tone: side[r], delay: 500 + i * 40, width: 0.035 })));
-    world.setLabels([...stats.regions.map(r => ({ key: 'd' + r, text: r, cls: side[r] ? (side[r] === 'girl' ? 'red' : 'blue') : 'off', ...mapLabel(r) })), ...isles]);
+    world.setLabels([...stats.regions.map(r => ({ key: 'd' + r, text: r, cls: side[r] ? (side[r] === 'girl' ? 'one' : 'two') : 'off', ...mapLabel(r) })), ...isles]);
     $('round').textContent = size === 2 ? '결승' : `${size}강 ${c.i + 1} / ${size / 2}`;
     for (const [id, n, t] of [['left', a, 'girl'], ['right', b, 'boy']]) {
       const won = stats.regions.filter(r => side[r] === t), nat = stats.rankIn(stats.national(s.g, s.y), n), few = stats.rare(s.g, s.y).includes(n);
