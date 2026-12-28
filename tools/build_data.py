@@ -21,6 +21,21 @@ SEOUL_2021_2022 = {
 }
 
 
+# National top ten for earlier birth years, announced by the Supreme Court on 25 January 2009 for every tenth year
+# from 1948. Ranks only: no counts, no provinces. Read from https://www.fnnews.com/news/200901231312518490 and checked
+# against the Yonhap report of the same release, https://www.khan.co.kr/article/20090125090008A (first four places).
+ERAS = {
+    "1988": {"M": "지훈 성민 현우 정훈 동현 준영 민수 준호 상현 진우", "F": "지혜 지은 수진 혜진 은지 지영 아름 지현 지연 보람"},
+    "1998": {"M": "동현 지훈 성민 현우 준호 민석 민수 준혁 준영 승현", "F": "유진 민지 수빈 지원 지현 지은 현지 은지 예진 예지"},
+}
+
+
+def eras():
+    out = {y: {g: text.split() for g, text in by.items()} for y, by in ERAS.items()}
+    assert all(len(set(top)) == 10 for by in out.values() for top in by.values())
+    return out
+
+
 def names(src):
     d = json.loads(Path(src).read_text())
     for g, text in SEOUL_2021_2022.items():
@@ -45,7 +60,7 @@ def names(src):
     print("regional sums checked against national totals:", checked)
     out = {
         "updated": d["updated"], "partialYear": d["partialYear"], "years": d["years"], "regions": d["regions"],
-        "windows": sorted(d["sido"]["M"]), "nat": d["nat"], "sido": d["sido"],
+        "windows": sorted(d["sido"]["M"]), "nat": d["nat"], "sido": d["sido"], "eras": eras(),
     }
     (OUT / "names.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 

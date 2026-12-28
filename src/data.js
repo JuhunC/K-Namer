@@ -14,13 +14,19 @@ export async function loadStats(url, rareUrl) {
   const [d, tail] = await Promise.all([url, rareUrl].map(u => fetch(u).then(r => r.json())));
   const rankIn = (list, name) => {
     const hit = list?.find(([n]) => n === name);
-    return hit ? { rank: 1 + list.filter(([, c]) => c > hit[1]).length, count: hit[1] } : null;
+    if (!hit) return null;
+    return { rank: hit[1] == null ? list.indexOf(hit) + 1 : 1 + list.filter(([, c]) => c > hit[1]).length, count: hit[1] };
   };
   const windowOf = y => d.windows.find(w => w.split('-').includes(String(y))) || null;
-  const national = (g, y) => d.nat[g][y].top;
+  // 1988 and 1998 come from a separate court release: a national top ten in order, without counts (null).
+  const eraYears = Object.keys(d.eras).map(Number);
+  const isEra = y => eraYears.includes(y);
+  const stops = [...eraYears, ...d.years];
+  const eraTop = Object.fromEntries(eraYears.map(y => [y, { F: d.eras[y].F.map(n => [n, null]), M: d.eras[y].M.map(n => [n, null]) }]));
+  const national = (g, y) => eraTop[y]?.[g] ?? d.nat[g][y].top;
   const regional = (g, w, r) => d.sido[g][w][r];
   const regionRank = (name, g, w, r) => (w ? rankIn(regional(g, w, r), name) : null);
-  const years = (name, g) => d.years.map(y => ({ y, hit: rankIn(national(g, y), name) }));
+  const years = (name, g) => stops.map(y => ({ y, hit: rankIn(national(g, y), name) }));
 
   // The name that sets a region apart: its best-ranked name outside the national top 20 of both years,
   // or, when there is none, the one that climbs furthest above its national rank.
@@ -36,6 +42,7 @@ export async function loadStats(url, rareUrl) {
     const add = (list, k) => list.forEach(([n, c]) => all[g].set(n, (all[g].get(n) || 0) + c * k));
     d.years.forEach(y => add(national(g, y), 1));
     d.windows.forEach(w => d.regions.forEach(r => add(regional(g, w, r), 0.001)));
+    eraYears.forEach(y => add(eraTop[y][g].map(([n], i) => [n, 10 - i]), 0.001));
   }
   const listed = (name, g) => all[g].has(name);
   const byWeight = g => [...all[g]].sort((p, q) => q[1] - p[1]).map(([n]) => n);
@@ -63,5 +70,5 @@ export async function loadStats(url, rareUrl) {
     return [...pool.filter(n => initials(n) === initials(name)), ...same].filter((n, i, a) => a.indexOf(n) === i).slice(0, 5);
   };
   const allText = [...new Set([...all.F.keys(), ...all.M.keys()].join(''))].join('');
-  return { ...d, windowOf, national, regional, regionRank, years, special, listed, search, similar, allText, rankIn, rare, rareYear, rareYears, rareTotal, floor: tail.floor, cap: tail.cap };
+  return { ...d, eraYears, isEra, stops, windowOf, national, regional, regionRank, years, special, listed, search, similar, allText, rankIn, rare, rareYear, rareYears, rareTotal, floor: tail.floor, cap: tail.cap };
 }

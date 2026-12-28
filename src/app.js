@@ -43,7 +43,13 @@ async function start(saved) {
   const tone = () => (s.g === 'F' ? 'girl' : 'boy');
   const win = () => stats.windowOf(s.y);
   const span = w => w.replace('-', '–') + '년';
-  const lens = () => (s.lens === 'rare' || win() ? s.lens : 'nation');
+  const era = () => stats.isEra(s.y); // 1988 and 1998: a national top ten with ranks only
+  const lens = () => (win() || (s.lens === 'rare' && !era()) ? s.lens : 'nation');
+  const outside = y => (stats.isEra(y) ? '10위 밖' : '20위 밖');
+  const people = count => (count == null ? '' : num(count) + '명');
+  // The slider is 25 units wide: three for each early year, which leaves room for its label, then one per year from 2008.
+  const unitOf = y => (stats.isEra(y) ? stats.eraYears.indexOf(y) * 3 + 1 : stats.eraYears.length * 3 + y - 2008);
+  const yearAt = u => stats.eraYears[Math.floor(u / 3)] ?? 2008 + u - stats.eraYears.length * 3;
   // Plain white type for names the court's top 20 has never listed for this gender.
   const nameTone = n => (stats.listed(n, s.g) ? tone() : 'rare');
   // The rare list, ten at a time from the least used. A tournament takes sixteen and wraps round at the end.
@@ -67,7 +73,7 @@ async function start(saved) {
       const top = stats.national(s.g, s.y).slice(0, 10), max = top[0][1];
       return top.map(([name, count], i) => ({
         key: 'n' + i, name, tone: tone(), region: NATIONAL[i].region, x: NATIONAL[i].pos[0], z: NATIONAL[i].pos[1], size,
-        height: (count / max) * 2.2, count, tip: `${name} · ${s.y}년 전국 ${stats.rankIn(top, name).rank}위 · ${num(count)}명`, rank: stats.rankIn(top, name).rank,
+        height: era() ? (10 - i) * 0.2 : (count / max) * 2.2, count, tip: [name, `${s.y}년 전국 ${stats.rankIn(top, name).rank}위`, people(count)].filter(Boolean).join(' · '), rank: stats.rankIn(top, name).rank,
       }));
     }
     return stats.regions.map(r => {
@@ -95,10 +101,11 @@ async function start(saved) {
 
   /* ---------- render ---------- */
   function render({ camera = true } = {}) {
+    if (s.view === 'region' && !win()) { s.view = 'map'; s.region = null; camera = true; } // no provincial lists before 2019
     document.body.dataset.view = s.view;
     document.body.classList.toggle('boy', s.g === 'M');
     for (const b of $('gender').children) b.setAttribute('aria-pressed', b.dataset.v === s.g);
-    for (const b of $('lens').children) { b.setAttribute('aria-pressed', b.dataset.v === lens()); b.disabled = !win() && !['nation', 'rare'].includes(b.dataset.v); }
+    for (const b of $('lens').children) { b.setAttribute('aria-pressed', b.dataset.v === lens()); b.disabled = b.dataset.v !== 'nation' && !win() && (era() || b.dataset.v !== 'rare'); }
     $('tip').hidden = true;
     dock();
     tray();
@@ -120,7 +127,7 @@ async function start(saved) {
       ...(lens() === 'rare'
         ? blocks.map(b => ({ key: b.key, text: b.count + '명', x: b.x, z: b.z + 0.62, region: b.region, aria: `${b.tip}, 자세히 보기`, onClick: () => pickName(b.name, b.key) }))
         : lens() === 'nation'
-        ? blocks.map(b => ({ key: b.key, text: `${b.rank}위`, sub: num(b.count) + '명', x: b.x, z: b.z + 0.62, region: b.region, aria: `${b.tip}, 자세히 보기`, onClick: () => pickName(b.name, b.key) }))
+        ? blocks.map(b => ({ key: b.key, text: `${b.rank}위`, sub: people(b.count), x: b.x, z: b.z + 0.62, region: b.region, aria: `${b.tip}, 자세히 보기`, onClick: () => pickName(b.name, b.key) }))
         : blocks.map(b => ({ key: b.key, text: b.region, x: b.x, z: b.z + 0.55, region: b.region, aria: `${b.region}: ${b.name} ${b.how}. 이 지역 열 이름 보기`, onClick: () => openRegion(b.region) }))),
       ...isles,
     ]);
@@ -128,7 +135,6 @@ async function start(saved) {
 
   function showRegion() {
     const r = s.region, w = win();
-    if (!w) { s.view = 'map'; s.region = null; return render(); }
     world.releaseAll();
     world.setRegions(n => (n === r ? { lift: 1.3, color: world.pal[tone()], amount: 0.16 } : { lift: -0.2 }));
     world.setDish(r);
@@ -180,7 +186,7 @@ async function start(saved) {
     else if (!known) t = stats.listed(name, other)
       ? `${GENDER[g]} 이름으로는 법원이 공개한 상위 20위에 든 적이 없습니다. ${GENDER[other]} 이름으로는 순위에 있었어요.`
       : '2008년 이후 법원이 공개한 상위 20위에 한 번도 없던 이름입니다. 20위까지만 공개되어 지도에는 나타나지 않습니다.';
-    else if (!w) t = `${s.y}년 전국 ${stats.rankIn(stats.national(g, s.y), name) ? stats.rankIn(stats.national(g, s.y), name).rank + '위' : '20위 밖'}. 이 지도의 지역별 자료는 2019년부터입니다.`;
+    else if (!w) t = `${s.y}년 전국 ${stats.rankIn(stats.national(g, s.y), name) ? stats.rankIn(stats.national(g, s.y), name).rank + '위' : outside(s.y)}. ${era() ? '이때 자료는 전국 상위 10위뿐이라 지도에는 나타나지 않습니다.' : '이 지도의 지역별 자료는 2019년부터입니다.'}`;
     else if (!on.length) t = `${span(w)}에는 어느 시도에서도 20위 안에 들지 않았습니다.`;
     else {
       const best = Math.min(...on.map(h => h.hit.rank)), where = on.filter(h => h.hit.rank === best).map(h => h.r);
@@ -189,17 +195,17 @@ async function start(saved) {
     $('story').textContent = t;
     const max = Math.max(1, ...inTop.map(e => e.hit.count));
     $('skyline').hidden = $('skynote').hidden = !known && !few.length;
-    $('skyline').replaceChildren(...years.map(({ y, hit }) => {
-      const five = few.includes(y), text = few.length ? `${y}년 ${five ? `전국에서 ${stats.floor}명` : '자료 없음'}` : `${y}년 전국 ${hit ? `${hit.rank}위, ${num(hit.count)}명` : '20위 밖'}`;
-      const b = el('button', { type: 'button', title: text, className: hit || five ? '' : 'none', onclick: () => setYear(y) }, el('i'));
+    $('skyline').replaceChildren(...years.filter(e => !few.length || !stats.isEra(e.y)).map(({ y, hit }) => {
+      const five = few.includes(y), text = few.length ? `${y}년 ${five ? `전국에서 ${stats.floor}명` : '자료 없음'}` : `${y}년 전국 ${hit ? [`${hit.rank}위`, people(hit.count)].filter(Boolean).join(', ') : outside(y)}`;
+      const b = el('button', { type: 'button', title: text, className: (hit || five ? '' : 'none') + (stats.isEra(y) ? ' era' : ''), onclick: () => setYear(y) }, el('i'));
       b.setAttribute('aria-label', text);
       b.setAttribute('aria-pressed', y === s.y);
-      if (hit) b.firstChild.style.height = (hit.count / max) * 100 + '%';
+      if (hit) b.firstChild.style.height = (stats.isEra(y) ? (11 - hit.rank) / 10 : hit.count / max) * 100 + '%';
       else if (five) b.firstChild.style.height = '45%';
       return b;
     }));
     const now = years.find(e => e.y === s.y);
-    $('skynote').textContent = few.length ? `막대는 전국에서 꼭 ${stats.floor}명이 받은 해(${few.join(', ')}년)입니다. 다른 해의 수는 싣지 않았습니다.` : `${s.y}년 전국 ${now.hit ? `${now.hit.rank}위 · ${num(now.hit.count)}명` : '20위 밖'}${s.y === stats.partialYear ? ' (10월까지)' : ''}. 막대를 눌러 2008–2026년을 오가세요.`;
+    $('skynote').textContent = few.length ? `막대는 전국에서 꼭 ${stats.floor}명이 받은 해(${few.join(', ')}년)입니다. 다른 해의 수는 싣지 않았습니다.` : `${s.y}년 전국 ${now.hit ? [`${now.hit.rank}위`, people(now.hit.count)].filter(Boolean).join(' · ') : outside(s.y)}${s.y === stats.partialYear ? ' (10월까지)' : ''}. 막대를 눌러 해를 오가세요.${years.some(e => e.hit && stats.isEra(e.y)) ? ' 빈 막대(1988·1998년)는 건수가 아니라 순위입니다.' : ''}`;
     const kept = s.tray[g].includes(name);
     $('keep').textContent = kept ? '후보에서 빼기' : '후보에 담기';
     const like = stats.similar(name, g);
@@ -216,14 +222,15 @@ async function start(saved) {
       const all = stats.rare(s.g, s.y).length, from = s.page * 10 + 1, to = Math.min(all, from + 9);
       text = `${s.y === stats.partialYear ? '올해는 집계 중이라 ' : ''}${stats.rareYear(s.y)}년에 ${stats.floor}명만 받은 드문 ${GENDER[s.g]} 이름 ${all}개 중 적은 순 ${from}–${to}번째. 숫자는 2008년부터 받은 사람 수이고, 자리는 지역과 관계없습니다.`;
     }
+    else if (era()) text = `전국 1위 ${top[0][0]}. 대법원이 발표한 그해 상위 10위입니다. 순위만 공개되어 활자 높이도 순위이고, 자리는 지역과 관계없습니다.`;
     else text = `전국 1위 ${top[0][0]} ${num(top[0][1])}명${s.y === stats.partialYear ? ' (10월까지)' : ''}. ${w ? (lens() === 'nation' ? '활자 높이는 신고 건수입니다.' : `지도는 ${span(w)} 지역별 이름입니다.`) : '이 지도의 지역별 자료는 2019년부터입니다.'}`;
     $('again').hidden = s.view !== 'map' || lens() !== 'rare';
     h.replaceChildren(lead, el('span', { textContent: text }));
-    $('year').value = s.y;
+    $('year').value = unitOf(s.y);
     $('year').setAttribute('aria-valuetext', `${s.y}년, 전국 1위 ${top[0][0]}`);
-    $('ticks').replaceChildren(...allYears.map(y => {
-      const i = el('i', { className: y === s.y ? 'now' : y < s.y ? 'past' : '' });
-      i.style.height = (stats.national(s.g, y)[0][1] / max) * 100 + '%';
+    $('ticks').replaceChildren(...stats.stops.map(y => {
+      const i = el('i', { className: (y === s.y ? 'now' : y < s.y ? 'past' : '') + (stats.isEra(y) ? ' era' : '') });
+      if (!stats.isEra(y)) i.style.height = (stats.national(s.g, y)[0][1] / max) * 100 + '%';
       return i;
     }));
   }
@@ -283,7 +290,9 @@ async function start(saved) {
   /* ---------- tournament ---------- */
   function seeds() {
     const pool = [...s.tray[s.g]];
-    const from = s.view === 'map' && lens() === 'rare' ? rareSixteen() : s.view === 'region' && win() ? stats.regional(s.g, win(), s.region) : stats.national(s.g, s.y);
+    const from = s.view === 'map' && lens() === 'rare' ? rareSixteen() : s.view === 'region' && win() ? stats.regional(s.g, win(), s.region)
+      : era() ? [s.y, ...stats.eraYears, 2008].flatMap(y => stats.national(s.g, y)) // a top ten is too short for sixteen, so later lists fill in
+      : stats.national(s.g, s.y);
     for (const [n] of from) if (pool.length < 16 && !pool.includes(n)) pool.push(n);
     return pool.slice(0, 16);
   }
@@ -315,7 +324,7 @@ async function start(saved) {
     $('round').textContent = size === 2 ? '결승' : `${size}강 ${c.i + 1} / ${size / 2}`;
     for (const [id, n, t] of [['left', a, 'girl'], ['right', b, 'boy']]) {
       const won = stats.regions.filter(r => side[r] === t), nat = stats.rankIn(stats.national(s.g, s.y), n), total = stats.listed(n, s.g) ? null : stats.rareTotal(n, s.g), few = total && `2008년부터 모두 ${total}명`;
-      $(id).replaceChildren(el('b', { textContent: n }), el('span', { textContent: w ? (won.length ? `${places(won)}에서 더 높아요` : few || '앞서는 지역이 없어요') : few ? few : `${s.y}년 전국 ${nat ? nat.rank + '위' : '20위 밖'}` }));
+      $(id).replaceChildren(el('b', { textContent: n }), el('span', { textContent: w ? (won.length ? `${places(won)}에서 더 높아요` : few || '앞서는 지역이 없어요') : few ? few : `${s.y}년 전국 ${nat ? nat.rank + '위' : outside(s.y)}` }));
     }
     $('undo').disabled = !c.past.length;
   }
@@ -365,7 +374,7 @@ async function start(saved) {
     seal.replaceChildren(...chars.map(c => el('span', { textContent: c })));
     const facts = [
       on.length ? `${span(w)} ${on[0].r} ${on[0].hit.rank}위, 17개 시도 가운데 ${on.length}곳에서 20위 안` : `${span(w)} 어느 시도에서도 20위 밖`,
-      best ? `전국 최고 순위는 ${best.y}년 ${best.hit.rank}위 (${num(best.hit.count)}명)` : '전국 20위 안에 든 해는 없음',
+      best ? `전국 최고 순위는 ${best.y}년 ${best.hit.rank}위${best.hit.count == null ? '' : ` (${people(best.hit.count)})`}` : '전국 20위 안에 든 해는 없음',
       `부를 때는 “${calling(name)}”`,
     ];
     const few = stats.listed(name, g) ? null : stats.rareTotal(name, g);
@@ -384,13 +393,21 @@ async function start(saved) {
     unlock();
     if (timer) return stopPlay();
     if (s.view === 'region') { s.view = 'map'; s.region = null; render(); }
-    setYear(s.y >= 2026 ? 2008 : s.y + 1);
+    const next = () => stats.stops[stats.stops.indexOf(s.y) + 1];
+    setYear(next() ?? stats.stops[0]);
     $('play').textContent = '멈춤';
-    timer = setInterval(() => (s.y >= 2026 || s.view !== 'map' ? stopPlay() : setYear(s.y + 1)), 1700);
+    timer = setInterval(() => (!next() || s.view !== 'map' ? stopPlay() : setYear(next())), 1700);
   };
 
   /* ---------- controls ---------- */
-  $('year').oninput = e => { stopPlay(); unlock(); setYear(+e.target.value); };
+  $('year').oninput = e => { stopPlay(); unlock(); setYear(yearAt(+e.target.value)); e.target.value = unitOf(s.y); };
+  $('year').onkeydown = e => { // one key press, one stop
+    const i = stats.stops.indexOf(s.y), to = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: stats.stops.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    stopPlay();
+    setYear(stats.stops[Math.max(0, Math.min(stats.stops.length - 1, to))]);
+  };
   $('gender').onclick = e => { const v = e.target.dataset.v; if (v && v !== s.g) { unlock(); clack(); s.g = v; s.page = 0; render({ camera: false }); } };
   $('lens').onclick = e => { const v = e.target.dataset.v; if (v && v !== s.lens) { unlock(); clack(); s.lens = v; s.page = 0; render({ camera: false }); } };
   $('again').onclick = () => { unlock(); clack(); s.page = (s.page + 1) % Math.ceil(stats.rare(s.g, s.y).length / 10); render({ camera: false }); };

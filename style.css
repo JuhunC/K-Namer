@@ -80,17 +80,22 @@ h1 span { font-weight: 600; margin-left: 4px; }
 body[data-view=region] #back { display: block; }
 .time { display: flex; gap: 12px; align-items: flex-start; margin-top: 8px; }
 .years { position: relative; flex: 1; }
-#ticks { display: flex; align-items: flex-end; height: 34px; gap: 3px; }
-#ticks i { flex: 1; background: var(--edge); border-radius: 2px 2px 0 0; }
+#ticks { display: grid; grid-template: 100% / repeat(25, minmax(0, 1fr)); align-items: end; height: 34px; }
+#ticks i { margin-right: 3px; background: var(--edge); border-radius: 2px 2px 0 0; }
 #ticks i.past { background: color-mix(in srgb, var(--tone) 65%, var(--paper)); }
 #ticks i.now { background: var(--deep); }
+/* early years have ranks but no counts, so their bars are hollow */
+#ticks i.era { grid-column: span 3; height: 45%; background: none; border: 2px solid color-mix(in srgb, var(--tone) 65%, var(--paper)); border-bottom: 0; }
+#ticks i.era.now { border-color: var(--deep); background: color-mix(in srgb, var(--tone) 45%, var(--paper)); }
 #year { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }
 #year::-webkit-slider-runnable-track { height: 44px; background: none; }
-#year::-webkit-slider-thumb { appearance: none; width: calc(100% / 19); height: 44px; background: none; border: 0; }
+#year::-webkit-slider-thumb { appearance: none; width: calc(100% / 25); height: 44px; background: none; border: 0; }
 #year::-moz-range-track { background: none; }
-#year::-moz-range-thumb { width: calc(100% / 19); height: 44px; background: none; border: 0; }
+#year::-moz-range-thumb { width: calc(100% / 25); height: 44px; background: none; border: 0; }
 .scale { position: relative; display: flex; justify-content: space-between; margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--edge); font-size: 13px; color: var(--soft); }
-#split { position: absolute; left: calc(100% * 11 / 19); padding-left: 6px; border-left: 1px solid var(--soft); }
+#y98, #y08 { position: absolute; left: calc(100% * 3 / 25); }
+#y08 { left: calc(100% * 6 / 25); }
+#split { position: absolute; left: calc(100% * 17 / 25); padding-left: 6px; border-left: 1px solid var(--soft); }
 
 /* tray */
 #tray { position: fixed; z-index: 3; left: var(--pad); bottom: calc(158px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 300px; }
@@ -107,6 +112,7 @@ body[data-view=region] #back { display: block; }
 #skyline { display: flex; align-items: flex-end; height: 92px; gap: 2px; margin-top: 16px; }
 #skyline button { flex: 1; min-height: 0; height: 100%; padding: 0; border: 0; background: none; display: flex; align-items: flex-end; border-radius: 3px; }
 #skyline i { width: 100%; background: var(--deep); border-radius: 2px 2px 0 0; }
+#skyline .era:not(.none) i { background: none; border: 2px solid var(--deep); border-bottom: 0; }
 #skyline .none i { height: 3px; background: var(--edge); }
 #skyline button[aria-pressed=true] { box-shadow: inset 0 -4px var(--ink); }
 #skynote { margin-top: 6px; font-size: 14px; color: var(--soft); }

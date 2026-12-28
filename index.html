@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>K-Namer 이름 지도</title>
-<meta name="claude:search" content="대한민국 아기 이름을 3D 지도에서 고르는 게임. 파스텔빛 바다 위 하얀 지도에 이름 활자가 서 있고, 연도와 지역을 바꾸며 이름을 찾고, 이름 월드컵(이상형 월드컵 방식)으로 겨루고, 도장을 찍어 결정한다. 가장 적게 쓰인 희귀 이름 보기도 있다. 법원 출생신고 통계 2008–2026. Korean baby name map, name picker, tournament bracket game.">
+<meta name="claude:search" content="대한민국 아기 이름을 3D 지도에서 고르는 게임. 파스텔빛 바다 위 하얀 지도에 이름 활자가 서 있고, 연도와 지역을 바꾸며 이름을 찾고, 이름 월드컵(이상형 월드컵 방식)으로 겨루고, 도장을 찍어 결정한다. 가장 적게 쓰인 희귀 이름 보기도 있다. 법원 출생신고 통계 1988·1998년과 2008–2026년. Korean baby name map, name picker, tournament bracket game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <!-- Raise every v= together when publishing, so browsers never mix cached files from two versions. -->
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./src/data.js": "./src/data.js?v=4",
-  "./src/scene.js": "./src/scene.js?v=4",
-  "./src/sound.js": "./src/sound.js?v=4"
+  "./src/data.js": "./src/data.js?v=5",
+  "./src/scene.js": "./src/scene.js?v=5",
+  "./src/sound.js": "./src/sound.js?v=5"
 } }
 </script>
 </head>
@@ -60,8 +60,8 @@
     <button id="play" type="button" aria-label="연도 자동 재생">재생</button>
     <div class="years">
       <div id="ticks" aria-hidden="true"></div>
-      <input id="year" type="range" min="2008" max="2026" step="1" aria-label="연도">
-      <div class="scale" aria-hidden="true"><span>2008</span><span id="split">2019<span class="wide">부터 지역별</span></span><span>2026</span></div>
+      <input id="year" type="range" min="0" max="24" step="1" aria-label="연도">
+      <div class="scale" aria-hidden="true"><span><span class="wide">19</span>88</span><span id="y98"><span class="wide">19</span>98</span><span id="y08">2008</span><span id="split">2019<span class="wide">부터 지역별</span></span><span>2026</span></div>
     </div>
   </div>
 </section>
@@ -116,6 +116,7 @@
   <h2 id="ah">자료와 읽는 법</h2>
   <p>이름 순위는 대한민국 법원 <a href="https://stfamily.scourt.go.kr/st/StFrrStatcsView.do?pgmId=090000000025">전자가족관계등록통계시스템의 ‘상위 출생신고 이름 현황’</a>입니다. 출생신고 등록일 기준 잠정치이고, 법원은 해마다 20위까지만 공개합니다. 그래서 ‘20위 밖’은 0명이라는 뜻이 아닙니다.</p>
   <p>연도별 전국 순위는 2008년부터 2026년 10월까지, 시도별 순위는 2019년부터 두 해씩 묶어 담았습니다. (그 이전 시도별 순위는 법원 화면에서 조회할 수 있지만 이 지도에는 없습니다.) 법원 자료를 정리한 <a href="https://seq.kr/life/name-ranking">꿀도구</a>의 파일을 쓰고, 빠져 있던 2021–2022년 서울은 2026년 12월 28일 법원 화면에서 직접 옮겼습니다.</p>
+  <p>1988년과 1998년은 <a href="https://www.fnnews.com/news/200901231312518490">대법원이 2009년 1월에 발표한 전국 상위 10위</a>입니다. 순위만 발표되어 건수와 시도별 순위가 없고, 그 사이의 해는 비어 있습니다.</p>
   <p>‘희귀 이름’은 법원 순위에 나오지 않아, 같은 출생신고를 집계한 <a href="https://www.namechart.kr/">네임차트</a>에서 그해에 꼭 다섯 명이 받았고 2008년부터 모두 합쳐도 100명이 넘지 않는 이름을 모아, 적게 쓰인 순서로 놓았습니다. 한 해에 다섯 명보다 적게 받은 이름은 한 아이를 가리킬 수 있어 싣지 않았습니다.</p>
   <p>시도 합계가 전국 합계와 맞는지 70개 항목으로 대조했습니다. 2019–2022년은 모두 정확히 맞고, 2023–2024년은 두 이름이 1% 안에서 어긋납니다.</p>
   <p>2026년 7월 1일 광주와 전남이 전남광주통합특별시로 합쳐졌습니다. 2025–2026년 광주·전남 순위에는 통합 이후 신고분이 빠져 있어, 이 지도는 두 지역을 나누어 그립니다.</p>
@@ -124,6 +125,6 @@
 </dialog>
 
 <div id="loading"><p>활자를 놓는 중입니다</p></div>
-<script type="module" src="src/app.js?v=4"></script>
+<script type="module" src="src/app.js?v=5"></script>
 </body>
 </html>
