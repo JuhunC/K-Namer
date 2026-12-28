@@ -4,19 +4,24 @@ The court publishes only the top 20, so the long tail comes from NameChart (http
 robots.txt allows crawling), which aggregates the same court registrations.
 
 FLOOR is deliberate: names given to fewer than five babies in a year can point to one real child,
-so they are never collected. "Least used" therefore means exactly FLOOR babies in that year.
+so they are never collected. A year's list is the names that exactly FLOOR babies got that year.
+
+One quiet year does not make a name rare: 정은 had five babies in 2025 but 2,459 since 2008. So a name
+is kept only if its total since 2008 is at most CAP, and each list runs from the smallest total up.
 """
 import json, re, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FLOOR = 5
+CAP = 100
 OUT = Path(__file__).resolve().parent.parent / "data" / "rare.json"
 ROW = re.compile(r"(?:^| )\d[\d,]* (?:(?:[\d,]+|신규) )?([가-힣]+) ([\d,]+)(?= )")
 
 
-def page(year, gender, n):
-    url = f"https://www.namechart.kr/chart/{year}?gender={gender}&page={n}"
+def page(chart, gender, n):
+    """One page of a ranking. chart is a year, or "all" for the total since 2008."""
+    url = f"https://www.namechart.kr/chart/{chart}?gender={gender}&page={n}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (name statistics build script)"})
     html = urllib.request.urlopen(req, timeout=25).read().decode()
     time.sleep(0.25)
@@ -44,12 +49,36 @@ def collect(gender):
     return out, asked
 
 
-if __name__ == "__main__":
-    with ThreadPoolExecutor(2) as pool:
-        (f, a), (m, b) = pool.map(collect, "fm")
-    data = {"floor": FLOOR, "F": f, "M": m}
-    OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    print("requests", a + b, "bytes", OUT.stat().st_size)
+def totals(gender):
+    out, n = {}, 1
+    while True:
+        rows = page("all", gender, n)
+        out.update((name, c) for name, c in rows if c >= FLOOR)
+        if not rows or rows[-1][1] < FLOOR:
+            return out
+        n += 1
+
+
+def combine(years, total):
+    """{year: [[name, total since 2008], ...]}, rarest first."""
+    out = {}
+    for y, names in years.items():
+        for n in names:
+            assert total[n] >= FLOOR, (y, n)
+        out[y] = sorted(([n, total[n]] for n in names if total[n] <= CAP), key=lambda e: (e[1], e[0]))
+        assert len(out[y]) >= 16, (y, len(out[y]))  # a tournament needs sixteen names
+    return out
+
+
+def write(f, m):
+    OUT.write_text(json.dumps({"floor": FLOOR, "cap": CAP, "F": f, "M": m}, ensure_ascii=False, separators=(",", ":")))
+    print("bytes", OUT.stat().st_size)
     for g, d in (("F", f), ("M", m)):
         print(g, {y: len(v) for y, v in sorted(d.items())})
-    print("sample", f[2025][:12], m[2025][:12])
+        print("  2025 rarest", d[max(d)][:10])
+
+
+if __name__ == "__main__":
+    with ThreadPoolExecutor(4) as pool:
+        years, total = [pool.submit(collect, g) for g in "fm"], [pool.submit(totals, g) for g in "fm"]
+        write(*(combine(y.result()[0], t.result()) for y, t in zip(years, total)))

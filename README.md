@@ -25,7 +25,7 @@ python3 -m http.server 5179
 | 파일 | 내용 | 출처 |
 | --- | --- | --- |
 | `data/names.json` | 전국 연도별·시도별(두 해 단위) 상위 20위 | [대한민국 법원 상위 출생신고 이름 현황](https://stfamily.scourt.go.kr/st/StFrrStatcsView.do?pgmId=090000000025), [꿀도구](https://seq.kr/life/name-ranking) 정리본 |
-| `data/rare.json` | 한 해에 꼭 5명이 받은 이름 | [네임차트](https://www.namechart.kr/) |
+| `data/rare.json` | 한 해에 꼭 5명이 받고 2008년부터 합계 100명 이하인 이름, 적은 순 | [네임차트](https://www.namechart.kr/) |
 | `data/map.json` | 시도 경계 | 통계청 2018, [southkorea-maps](https://github.com/southkorea/southkorea-maps) |
 
 알아 둘 점

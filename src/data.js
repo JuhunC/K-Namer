@@ -40,23 +40,28 @@ export async function loadStats(url, rareUrl) {
   const listed = (name, g) => all[g].has(name);
   const byWeight = g => [...all[g]].sort((p, q) => q[1] - p[1]).map(([n]) => n);
 
-  function search(q, g) {
+  // Least used names. Each year lists names that exactly tail.floor babies got, with their total since 2008 (at most tail.cap),
+  // rarest first. The current year is still being counted, so it borrows the last full one.
+  const rareYear = y => Math.min(y, d.partialYear - 1);
+  const rare = (g, y) => tail[g][rareYear(y)];
+  const totals = { F: new Map(), M: new Map() };
+  for (const g of 'FM') Object.values(tail[g]).flat().sort((p, q) => p[1] - q[1]).forEach(([n, c]) => totals[g].set(n, c));
+  const rareTotal = (name, g) => totals[g].get(name) ?? null;
+  const rareYears = (name, g) => Object.keys(tail[g]).filter(y => tail[g][y].some(([n]) => n === name)).map(Number);
+
+  function search(q, g, rareFirst = false) {
     if (!q) return [];
     const onlyCho = [...q].every(c => CHO.includes(c));
-    const pool = byWeight(g);
+    const few = [...totals[g].keys()], pool = rareFirst ? [...few, ...byWeight(g)] : [...byWeight(g), ...few];
     const hit = onlyCho ? pool.filter(n => initials(n).startsWith(q)) : pool.filter(n => n.startsWith(q));
     const loose = onlyCho ? [] : pool.filter(n => !n.startsWith(q) && n.includes(q));
     return [...hit, ...loose].slice(0, 8);
   }
-  // Least used names: exactly tail.floor babies in a year. The current year is still being counted, so it borrows the last full one.
-  const rareYear = y => Math.min(y, d.partialYear - 1);
-  const rare = (g, y) => tail[g][rareYear(y)];
-  const rareYears = (name, g) => Object.keys(tail[g]).filter(y => tail[g][y].includes(name)).map(Number);
   const similar = (name, g) => {
     const pool = byWeight(g).filter(n => n !== name);
     const same = pool.filter(n => n.at(-1) === name.at(-1) || n[0] === name[0]);
     return [...pool.filter(n => initials(n) === initials(name)), ...same].filter((n, i, a) => a.indexOf(n) === i).slice(0, 5);
   };
   const allText = [...new Set([...all.F.keys(), ...all.M.keys()].join(''))].join('');
-  return { ...d, windowOf, national, regional, regionRank, years, special, listed, search, similar, allText, rankIn, rare, rareYear, rareYears, floor: tail.floor };
+  return { ...d, windowOf, national, regional, regionRank, years, special, listed, search, similar, allText, rankIn, rare, rareYear, rareYears, rareTotal, floor: tail.floor, cap: tail.cap };
 }
